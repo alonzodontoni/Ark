@@ -1,0 +1,241 @@
+{
+ "stats": {
+  "n": 14,
+  "flown": 13,
+  "ours_vs_measured": 4.827798,
+  "rocketpy_vs_measured": 4.883373,
+  "ours_vs_rocketpy": 0.449263,
+  "port": 0.1
+ },
+ "rockets": [
+  {
+   "key": "ndrt_2020",
+   "name": "NDRT launch vehicle",
+   "team": "Notre Dame Rocket Team",
+   "country": "USA",
+   "year": 2020,
+   "motor": "Cesaroni L1395",
+   "measured": 1320.29,
+   "rocketpy": 1293.43,
+   "openrocket": null,
+   "model_apogee": 1287.034022,
+   "notes": [
+    "Transverse inertia is a rod estimate (the published value looks too large for this rocket)."
+   ],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/ndrt_2020_flight_sim.html"
+  },
+  {
+   "key": "bella_lui",
+   "name": "Bella Lui",
+   "team": "EPFL Rocket Team",
+   "country": "Switzerland",
+   "year": 2020,
+   "motor": "AeroTech K828FJ",
+   "measured": 458.97,
+   "rocketpy": 460.54,
+   "openrocket": null,
+   "model_apogee": 461.463498,
+   "notes": [
+    "Transverse inertia is a rod estimate (the published value looks too small for this rocket)."
+   ],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/bella_lui_flight_sim.html"
+  },
+  {
+   "key": "alpha3",
+   "name": "Estes Alpha III",
+   "team": "Estes kit, as modelled by yst-2803/rocket-sim",
+   "country": "",
+   "year": null,
+   "motor": "Estes C6-7",
+   "measured": null,
+   "rocketpy": null,
+   "openrocket": 385.5,
+   "model_apogee": 376.822187,
+   "notes": [
+    "Geometry is approximate; only the masses are matched. No flight data: the comparison figure is OpenRocket's."
+   ],
+   "hybrid": false,
+   "source": "https://github.com/yst-2803/rocket-sim"
+  },
+  {
+   "key": "valetudo",
+   "name": "Valetudo",
+   "team": "Projeto Jupiter",
+   "country": "Brazil",
+   "year": 2019,
+   "motor": "Keron (student-built solid)",
+   "measured": 860.0,
+   "rocketpy": 825.39,
+   "openrocket": null,
+   "model_apogee": 813.125273,
+   "notes": [
+    "Standard atmosphere, no wind; no recorded weather profile."
+   ],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/valetudo_flight_sim.html"
+  },
+  {
+   "key": "andromeda",
+   "name": "Andromeda",
+   "team": "Aristotle Space and Aeronautics Team",
+   "country": "Greece",
+   "year": 2022,
+   "motor": "Cesaroni Pro98 M2020",
+   "measured": 3415.0,
+   "rocketpy": 3614.95,
+   "openrocket": null,
+   "model_apogee": 3615.405448,
+   "notes": [],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/andromeda_flight_sim.html"
+  },
+  {
+   "key": "astra",
+   "name": "Astra",
+   "team": "Faraday Rocketry UPV",
+   "country": "Spain",
+   "year": 2022,
+   "motor": "Cesaroni L1350",
+   "measured": 3250.0,
+   "rocketpy": 3043.07,
+   "openrocket": null,
+   "model_apogee": 3042.224648,
+   "notes": [
+    "No recovery system was published, so the simulated descent is ballistic; only the ascent is comparable."
+   ],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/astra_flight_sim.html"
+  },
+  {
+   "key": "erebus",
+   "name": "Erebus-11",
+   "team": "BME Suborbitals",
+   "country": "Hungary",
+   "year": 2022,
+   "motor": "Cesaroni Pro54 K-class",
+   "measured": 3020.0,
+   "rocketpy": 2750.9,
+   "openrocket": null,
+   "model_apogee": 2750.628191,
+   "notes": [
+    "No recovery system was published, so the simulated descent is ballistic; only the ascent is comparable."
+   ],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/erebus_flight_sim.html"
+  },
+  {
+   "key": "cavour",
+   "name": "Cavour",
+   "team": "PoliTo Rocket Team",
+   "country": "Italy",
+   "year": 2023,
+   "motor": "Cesaroni L995",
+   "measured": 2789.0,
+   "rocketpy": 2818.9,
+   "openrocket": null,
+   "model_apogee": 2822.617979,
+   "notes": [
+    "No recovery system was published, so the simulated descent is ballistic; only the ascent is comparable."
+   ],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/cavour_flight_sim.html"
+  },
+  {
+   "key": "genesis",
+   "name": "Genesis",
+   "team": "Faraday Rocketry UPV",
+   "country": "Spain",
+   "year": 2023,
+   "motor": "Cesaroni L995",
+   "measured": 2916.0,
+   "rocketpy": 3076.45,
+   "openrocket": null,
+   "model_apogee": 3047.456296,
+   "notes": [],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/genesis_flight_sim.html"
+  },
+  {
+   "key": "halcyon",
+   "name": "Halcyon",
+   "team": "Aerospace Team Graz",
+   "country": "Austria",
+   "year": 2023,
+   "motor": "Student-built N2O hybrid",
+   "measured": 3450.0,
+   "rocketpy": 3212.78,
+   "openrocket": null,
+   "model_apogee": 3221.696505,
+   "notes": [
+    "Hybrid motor: fuel grain and oxidiser are modelled as one propellant mass at a fixed position."
+   ],
+   "hybrid": true,
+   "source": "https://docs.rocketpy.org/en/latest/examples/halcyon_flight_sim.html"
+  },
+  {
+   "key": "juno3",
+   "name": "Juno III",
+   "team": "Projeto Jupiter",
+   "country": "Brazil",
+   "year": 2023,
+   "motor": "Mandioca (student-built solid)",
+   "measured": 3213.0,
+   "rocketpy": 3026.05,
+   "openrocket": null,
+   "model_apogee": 3081.301831,
+   "notes": [],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/juno3_flight_sim.html"
+  },
+  {
+   "key": "lince",
+   "name": "Lince",
+   "team": "STAR UC3M",
+   "country": "Spain",
+   "year": 2023,
+   "motor": "Cesaroni M1101",
+   "measured": 3587.0,
+   "rocketpy": 3284.12,
+   "openrocket": null,
+   "model_apogee": 3285.295145,
+   "notes": [],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/lince_flight_sim.html"
+  },
+  {
+   "key": "prometheus",
+   "name": "Prometheus",
+   "team": "Western Engineering Rocketry Team",
+   "country": "Canada",
+   "year": 2023,
+   "motor": "Cesaroni M1520",
+   "measured": 3898.37,
+   "rocketpy": 4190.05,
+   "openrocket": null,
+   "model_apogee": 4181.872258,
+   "notes": [],
+   "hybrid": false,
+   "source": "https://docs.rocketpy.org/en/latest/examples/prometheus_2022_flight_sim.html"
+  },
+  {
+   "key": "defiance",
+   "name": "Defiance Mk. IV",
+   "team": "University of Toronto Aerospace Team",
+   "country": "Canada",
+   "year": 2024,
+   "motor": "Student-built N2O hybrid",
+   "measured": 9308.32,
+   "rocketpy": 9238.01,
+   "openrocket": null,
+   "model_apogee": 9219.486492,
+   "notes": [
+    "Hybrid motor: fuel grain and oxidiser are modelled as one propellant mass at a fixed position.",
+    "Standard atmosphere with the team's constant wind; no recorded weather profile."
+   ],
+   "hybrid": true,
+   "source": "https://docs.rocketpy.org/en/latest/examples/defiance_flight_sim.html"
+  }
+ ]
+}

@@ -1,0 +1,380 @@
+{
+ "atmosphere_alpha3": {
+  "constant_density": 373.5024169982222,
+  "standard_atmosphere": 376.82218687545014,
+  "gain_m": 3.319769877227941,
+  "gain_pct": 0.8888215246124478,
+  "openrocket": 385.5,
+  "share_of_gap_pct": 27.670322236870696
+ },
+ "atmosphere_bella_lui": {
+  "constant_pad_density": 460.5709516865211,
+  "with_altitude": 461.46349754826207,
+  "gain_pct": 0.19379117559903755
+ },
+ "atmosphere_ndrt_2020": {
+  "constant_pad_density": 1261.40850874521,
+  "with_altitude": 1287.0340224057238,
+  "gain_pct": 2.0314999845692294
+ },
+ "variable_mass_alpha3": {
+  "apogee_on": 362.9480712228798,
+  "apogee_off": 362.90484726701,
+  "difference_m": 0.04322395586979155
+ },
+ "variable_mass_bella_lui": {
+  "apogee_on": 455.70140807806666,
+  "apogee_off": 455.6497161268043,
+  "difference_m": 0.05169195126234172
+ },
+ "variable_mass_ndrt_2020": {
+  "apogee_on": 1310.8083114387,
+  "apogee_off": 1310.623450587105,
+  "difference_m": 0.18486085159497634
+ },
+ "weathercocking_bella_lui": {
+  "wind_speed": [
+   0,
+   2,
+   4,
+   6,
+   8,
+   10
+  ],
+  "apogee": [
+   462.18691224224443,
+   460.9922420837975,
+   457.33478972824247,
+   451.0934296501076,
+   442.2485607301739,
+   430.98094811819465
+  ],
+  "apogee_x": [
+   2.4418582050565548e-15,
+   -33.81483130328807,
+   -67.49548012226663,
+   -100.58546549906114,
+   -132.34918628681305,
+   -162.24616420341596
+  ],
+  "rail_exit_alpha_deg": [
+   3.508354649267438e-15,
+   6.441735037896093,
+   12.72461574256073,
+   18.712105656767744,
+   24.30500329711901,
+   29.445946892557274
+  ]
+ },
+ "fin_edges_alpha3": {
+  "rounded": {
+   "cd_at_mach_0_3": 0.6035592444183213,
+   "apogee": 367.4766200965895,
+   "parts": {
+    "friction": 0.420364967814785,
+    "base": 0.13169999999999998,
+    "fins": 0.051494276603536344,
+    "pressure": 0,
+    "extra": 0.0
+   }
+  },
+  "square": {
+   "cd_at_mach_0_3": 0.9555305272628261,
+   "apogee": 284.0420930925163,
+   "parts": {
+    "friction": 0.420364967814785,
+    "base": 0.13169999999999998,
+    "fins": 0.403465559448041,
+    "pressure": 0,
+    "extra": 0.0
+   }
+  },
+  "openrocket_cd": {
+   "rounded": 0.56,
+   "square": 1.08
+  },
+  "apogee_gain_pct": 29.37400090799127
+ },
+ "inertia_bella_lui": {
+  "used": 10.9,
+  "rocketpy_listed": 0.78267,
+  "apogee_used": 461.46349754826207,
+  "apogee_listed": 461.1129152365558
+ },
+ "inertia_ndrt_2020": {
+  "used": 18.2,
+  "rocketpy_listed": 73.316,
+  "apogee_used": 1287.0340224057238,
+  "apogee_listed": 1301.1383750472369
+ },
+ "rk4_full_flight": {
+  "dt": [
+   0.02,
+   0.01,
+   0.005,
+   0.0025
+  ],
+  "apogee_error": [
+   0.023843864731531994,
+   0.03327512533405752,
+   0.0009572104659127945,
+   0.001617733323257653
+  ]
+ },
+ "sensitivity_ndrt_2020": [
+  {
+   "parameter": "mass_scale",
+   "sigma": 0.01,
+   "apogee_plus": -13.236681746695012,
+   "landing_plus": 10.325299211436173,
+   "apogee_minus": 13.297861744390957,
+   "landing_minus": 10.63798092488498
+  },
+  {
+   "parameter": "cd_scale",
+   "sigma": 0.05,
+   "apogee_plus": -21.158500557362004,
+   "landing_plus": 7.5466516400834855,
+   "apogee_minus": 22.1264764626535,
+   "landing_minus": 7.668303346982652
+  },
+  {
+   "parameter": "impulse_scale",
+   "sigma": 0.03,
+   "apogee_plus": 55.910756240644105,
+   "landing_plus": 28.44068707615568,
+   "apogee_minus": -56.14626781875177,
+   "landing_minus": 27.952479461643726
+  },
+  {
+   "parameter": "wind_speed_offset",
+   "sigma": 1.5,
+   "apogee_plus": -17.546329301350852,
+   "landing_plus": 27.46588999747156,
+   "apogee_minus": 13.986319674415654,
+   "landing_minus": 29.031145247770812
+  },
+  {
+   "parameter": "wind_direction_offset",
+   "sigma": 15.0,
+   "apogee_plus": 0.7284042948556362,
+   "landing_plus": 104.70401321715133,
+   "apogee_minus": -0.7763674278651251,
+   "landing_minus": 104.84585108634836
+  },
+  {
+   "parameter": "rail_elevation_offset",
+   "sigma": 1.0,
+   "apogee_plus": 6.4995250587217015,
+   "landing_plus": 59.88570947625812,
+   "apogee_minus": -7.547502816965562,
+   "landing_minus": 58.83663408454393
+  },
+  {
+   "parameter": "misalignment",
+   "sigma": 0.2,
+   "apogee_plus": 16.00016154185073,
+   "landing_plus": 154.69147645979524,
+   "apogee_minus": -24.28022933517036,
+   "landing_minus": 148.34012075637713
+  },
+  {
+   "parameter": "cds_scale",
+   "sigma": 0.1,
+   "apogee_plus": 0.0,
+   "landing_plus": 36.647085286329414,
+   "apogee_minus": 0.0,
+   "landing_minus": 39.60797952120182
+  },
+  {
+   "parameter": "lag_offset",
+   "sigma": 0.3,
+   "apogee_plus": 0.0,
+   "landing_plus": 15.38004619543975,
+   "apogee_minus": 0.0,
+   "landing_minus": 15.370438103760327
+  }
+ ],
+ "montecarlo_ndrt_2020": {
+  "runs": 500,
+  "completed": 500,
+  "seconds": 267.4929509162903,
+  "apogee_mean": 1275.6755751517169,
+  "apogee_std": 68.52014908584924,
+  "apogee_p05": 1159.0549163609796,
+  "apogee_p95": 1386.0955730248054,
+  "nominal_apogee": 1287.2293385940357,
+  "landing_centre": [
+   383.0027125153534,
+   117.1366791880935
+  ],
+  "ellipse95_semi_axes": [
+   464.612103999707,
+   405.99317279837834
+  ],
+  "ellipse95_angle_deg": 102.10487338929947,
+  "ellipse50_semi_axes": [
+   223.48673521889668,
+   195.28998045631667
+  ],
+  "inside95": 0.962,
+  "inside50": 0.476,
+  "rank_correlation_apogee": {
+   "mass_scale": -0.25101393205572825,
+   "cd_scale": -0.3522405769623078,
+   "impulse_scale": 0.8039641438565753,
+   "wind_speed_offset": -0.1794195336781347,
+   "wind_direction_offset": -0.07128441313765255,
+   "rail_elevation_offset": 0.07436007344029376,
+   "misalign_y": 0.028987795951183806,
+   "misalign_z": -0.01794746378985516,
+   "cds_scale": 0.012259729038916154,
+   "lag_offset": -0.050774603098412384
+  },
+  "rank_correlation_landing_distance": {
+   "mass_scale": -0.07616219264877058,
+   "cd_scale": -0.10918027672110689,
+   "impulse_scale": 0.1554745418981676,
+   "wind_speed_offset": 0.12416113664454657,
+   "wind_direction_offset": 0.0012508850035400142,
+   "rail_elevation_offset": 0.07355587822351291,
+   "misalign_y": 0.021038484153936613,
+   "misalign_z": -0.05952763011052044,
+   "cds_scale": 0.2354561098244393,
+   "lag_offset": -0.08498155592622371
+  }
+ },
+ "sensitivity_bella_lui": [
+  {
+   "parameter": "mass_scale",
+   "sigma": 0.01,
+   "apogee_plus": -8.485112243398873,
+   "landing_plus": 0.7029381582944971,
+   "apogee_minus": 8.678948452933014,
+   "landing_minus": 0.7429220010955959
+  },
+  {
+   "parameter": "cd_scale",
+   "sigma": 0.05,
+   "apogee_plus": -2.2095494219802845,
+   "landing_plus": 0.052078931497483785,
+   "apogee_minus": 2.242403153634143,
+   "landing_minus": 0.05320274280753043
+  },
+  {
+   "parameter": "impulse_scale",
+   "sigma": 0.03,
+   "apogee_plus": 27.971680252865553,
+   "landing_plus": 2.1355846736396336,
+   "apogee_minus": -27.421733855691116,
+   "landing_minus": 1.9171973266075986
+  },
+  {
+   "parameter": "wind_speed_offset",
+   "sigma": 1.0,
+   "apogee_plus": -0.7350310755714986,
+   "landing_plus": 1.9811664852569428,
+   "apogee_minus": 0.11134004993726876,
+   "landing_minus": 1.8693365686655739
+  },
+  {
+   "parameter": "wind_direction_offset",
+   "sigma": 20.0,
+   "apogee_plus": 0.035040893385144045,
+   "landing_plus": 0.6257580194499247,
+   "apogee_minus": -0.10058427224538491,
+   "landing_minus": 0.6030513730672592
+  },
+  {
+   "parameter": "rail_elevation_offset",
+   "sigma": 1.0,
+   "apogee_plus": -0.2790524165289412,
+   "landing_plus": 24.432612230944873,
+   "apogee_minus": -0.07060212627902729,
+   "landing_minus": 24.397394351957175
+  },
+  {
+   "parameter": "rail_azimuth_offset",
+   "sigma": 5.0,
+   "apogee_plus": -0.0212211220161862,
+   "landing_plus": 2.123407209650928,
+   "apogee_minus": 0.009422261162228551,
+   "landing_minus": 2.1241168965997606
+  },
+  {
+   "parameter": "misalignment",
+   "sigma": 0.2,
+   "apogee_plus": -1.994685761981657,
+   "landing_plus": 51.625500921175885,
+   "apogee_minus": -0.5198144871407635,
+   "landing_minus": 51.363088941585815
+  },
+  {
+   "parameter": "cds_scale",
+   "sigma": 0.2,
+   "apogee_plus": 0.0,
+   "landing_plus": 2.8295974051920827,
+   "apogee_minus": 0.0,
+   "landing_minus": 3.4957890010350354
+  },
+  {
+   "parameter": "lag_offset",
+   "sigma": 0.3,
+   "apogee_plus": 0.0,
+   "landing_plus": 0.23523928085887935,
+   "apogee_minus": 0.0,
+   "landing_minus": 0.27044057580120906
+  }
+ ],
+ "montecarlo_bella_lui": {
+  "runs": 500,
+  "completed": 500,
+  "seconds": 156.0791518688202,
+  "apogee_mean": 457.7799658331913,
+  "apogee_std": 29.47442215934209,
+  "apogee_p05": 409.5456345143298,
+  "apogee_p95": 504.33569500621184,
+  "nominal_apogee": 461.7837025074179,
+  "landing_centre": [
+   18.509080479340206,
+   16.424436204092668
+  ],
+  "ellipse95_semi_axes": [
+   143.11226438164368,
+   124.09559013542689
+  ],
+  "ellipse95_angle_deg": -142.31068260524168,
+  "ellipse50_semi_axes": [
+   68.83955984163794,
+   59.692199268330654
+  ],
+  "inside95": 0.944,
+  "inside50": 0.526,
+  "rank_correlation_apogee": {
+   "mass_scale": -0.3073571334285337,
+   "cd_scale": -0.11262649850599403,
+   "impulse_scale": 0.9392936771747086,
+   "wind_speed_offset": 0.011030828123312493,
+   "wind_direction_offset": -0.06481427525710103,
+   "rail_elevation_offset": -0.0013875895503582013,
+   "rail_azimuth_offset": -0.04426520106080424,
+   "misalign_y": -0.014454969819879279,
+   "misalign_z": -0.025752295009180033,
+   "cds_scale": -0.05929659134121181,
+   "lag_offset": 0.004603218412873651
+  },
+  "rank_correlation_landing_distance": {
+   "mass_scale": -0.07628353713414852,
+   "cd_scale": -0.09950094200376801,
+   "impulse_scale": 0.12427288109152435,
+   "wind_speed_offset": -0.05347931791727167,
+   "wind_direction_offset": -0.013842295369181476,
+   "rail_elevation_offset": -0.16628380113520452,
+   "rail_azimuth_offset": -0.036898707594830375,
+   "misalign_y": -0.3711748286993148,
+   "misalign_z": 0.0950258841035364,
+   "cds_scale": -0.06032235603511123,
+   "lag_offset": -0.03542001368005472
+  }
+ }
+}
