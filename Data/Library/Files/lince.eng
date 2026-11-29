@@ -1,0 +1,14 @@
+; Lince motor: Cesaroni M1101. Thrust curve from the RocketPy repository (motors/cesaroni/Cesaroni_M1101.eng),
+; processed as RocketPy's example does (burn-time cut or reshape). Masses computed from the published grain data.
+lince 70.0 640.0 P 3.08303 3.08303 library
+0.0030 281.690
+0.0500 1436.620
+0.1210 1363.380
+0.3660 1263.850
+0.5900 1230.050
+1.7450 1322.070
+2.8350 1166.200
+4.0000 974.648
+4.1580 839.437
+4.6680 82.629
+4.7360 0.000

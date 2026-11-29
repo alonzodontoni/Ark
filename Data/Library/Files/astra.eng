@@ -1,0 +1,18 @@
+; Astra motor: Cesaroni L1350. Thrust curve from the RocketPy repository (motors/cesaroni/Cesaroni_4263L1350-P.eng),
+; processed as RocketPy's example does (burn-time cut or reshape). Masses computed from the published grain data.
+astra 75.0 486.0 P 2.02380 2.02380 library
+0.0160 1421.724
+0.0340 1345.218
+0.0490 1502.479
+0.0810 1415.348
+0.2100 1432.349
+0.4530 1432.349
+0.8090 1462.102
+1.0700 1534.357
+1.2800 1540.732
+2.6610 1283.589
+2.8430 1277.214
+2.9320 1115.702
+3.0370 488.784
+3.1630 82.881
+3.2840 0.000
