@@ -1,0 +1,67 @@
+# EPFL Rocket Team "Bella Lui", flown 22 Feb 2020. Inputs taken from RocketPy's published
+# example (docs.rocketpy.org, bella_lui_flight_sim): masses, geometry, drag table, rail, drogue.
+# Positions are converted to metres from the nose tip.
+# Transverse inertia: RocketPy lists 0.783 kg m^2, which is far too small for an 18 kg, 2.7 m
+# rocket; a uniform-rod estimate (m L^2 / 12 = 10.9 kg m^2) is used here instead.
+rocket:
+  name: EPFL Bella Lui (2020)
+  reference_diameter: 0.156
+  components:
+    - {type: lumped, name: rocket without propellant, mass: 18.227, cg: 1.542,
+       inertia_axial: 0.064244, inertia_transverse: 10.9}
+    - {type: nose, shape: ogive, length: 0.242, diameter: 0.156}
+    - {type: body, position: 0.242, length: 2.3856, diameter: 0.156}
+    - {type: transition, position: 2.6276, length: 0.050, fore_diameter: 0.156, aft_diameter: 0.135}
+    - {type: fins, count: 3, position: 2.292, root_chord: 0.280, tip_chord: 0.125, span: 0.200,
+       sweep: 0.155, thickness: 0.004, body_diameter: 0.156, edge: rounded}
+  rail_button_aft: 2.042
+  recovery:
+    - {name: drogue, cds: 0.7854, trigger: apogee, lag: 1.0, inflation_time: 0.5}
+motor:
+  eng_file: AeroTech_K828FJ.eng
+  nozzle_position: 2.6776
+  propellant_mass: 0.824      # as modelled by RocketPy (three grains); the .eng header says 1.45 kg
+  case_mass: 0.0              # motor hardware is included in the 18.227 kg above
+  propellant_cg: 2.3776
+aero:
+  backend: lookup
+  cd_table:                   # Mach, C_d (the team's curve, as used by RocketPy)
+    - [0.01, 0.51]
+    - [0.02, 0.46]
+    - [0.04, 0.43]
+    - [0.28, 0.43]
+    - [0.29, 0.44]
+    - [0.45, 0.44]
+    - [0.49, 0.46]
+site:
+  elevation: 407.0
+  rail_length: 4.2
+  rail_elevation: 89.0
+  rail_azimuth: 45.0
+  sounding: bella_lui_2020-02-22_13h.csv
+  wind: {model: sounding}
+sim:
+  method: RK45
+uncertainty:
+  mass_scale: {sigma: 0.01}
+  cd_scale: {sigma: 0.05}
+  impulse_scale: {sigma: 0.03}
+  wind_speed_offset: {sigma: 1.0}
+  wind_direction_offset: {sigma: 20.0}
+  rail_elevation_offset: {sigma: 1.0}
+  rail_azimuth_offset: {sigma: 5.0}
+  misalignment: {sigma: 0.2}
+  cds_scale: {sigma: 0.20}
+  lag_offset: {sigma: 0.3}
+meta:
+  key: bella_lui
+  name: Bella Lui
+  team: EPFL Rocket Team
+  country: Switzerland
+  year: 2020
+  motor: AeroTech K828FJ
+  measured_apogee: 458.97
+  rocketpy_apogee: 460.54
+  source: https://docs.rocketpy.org/en/latest/examples/bella_lui_flight_sim.html
+  hybrid: false
+  notes: [Transverse inertia is a rod estimate (the published value looks too small for this rocket).]

@@ -1,0 +1,58 @@
+# Notre Dame Rocket Team launch vehicle, flown 23 Feb 2020. Inputs taken from RocketPy's
+# published example (docs.rocketpy.org, ndrt_2020_flight_sim). Positions are metres from the nose tip.
+# Transverse inertia: RocketPy lists 73.3 kg m^2, which is far too large for a 19 kg, 3.4 m rocket;
+# a uniform-rod estimate (m L^2 / 12 = 18.2 kg m^2) is used here instead.
+rocket:
+  name: Notre Dame Rocket Team (2020)
+  reference_diameter: 0.203
+  components:
+    - {type: lumped, name: rocket without motor, mass: 18.998, cg: 1.3,
+       inertia_axial: 0.15982, inertia_transverse: 18.2}
+    - {type: nose, shape: ogive, length: 0.610, diameter: 0.203}
+    - {type: body, position: 0.610, length: 0.590, diameter: 0.203}
+    - {type: transition, position: 1.200, length: 0.127, fore_diameter: 0.203, aft_diameter: 0.155}
+    - {type: body, position: 1.327, length: 2.064, diameter: 0.155}
+    - {type: fins, count: 4, position: 3.050, root_chord: 0.152, tip_chord: 0.0762, span: 0.165,
+       sweep: 0.0381, thickness: 0.005, body_diameter: 0.155, edge: rounded}
+  rail_button_aft: 2.0
+  recovery:
+    - {name: drogue, cds: 0.4378, trigger: apogee, lag: 1.0, inflation_time: 0.5}
+    - {name: main, cds: 16.05, trigger: 167.64, lag: 1.0, inflation_time: 1.0}
+motor:
+  eng_file: Cesaroni_L1395.eng
+  nozzle_position: 3.391
+  propellant_cg: 3.041
+aero:
+  backend: constant
+  cd: 0.44                   # the constant value RocketPy uses for this flight
+site:
+  elevation: 206.0
+  rail_length: 3.353
+  rail_elevation: 90.0
+  rail_azimuth: 181.0
+  sounding: ndrt_2020-02-23_16h.csv
+  wind: {model: sounding}
+sim:
+  method: RK45
+uncertainty:
+  mass_scale: {sigma: 0.01}
+  cd_scale: {sigma: 0.05}
+  impulse_scale: {sigma: 0.03}
+  wind_speed_offset: {sigma: 1.5}
+  wind_direction_offset: {sigma: 15.0}
+  rail_elevation_offset: {sigma: 1.0}
+  misalignment: {sigma: 0.2}
+  cds_scale: {sigma: 0.10}
+  lag_offset: {sigma: 0.3}
+meta:
+  key: ndrt_2020
+  name: NDRT launch vehicle
+  team: Notre Dame Rocket Team
+  country: USA
+  year: 2020
+  motor: Cesaroni L1395
+  measured_apogee: 1320.29
+  rocketpy_apogee: 1293.43
+  source: https://docs.rocketpy.org/en/latest/examples/ndrt_2020_flight_sim.html
+  hybrid: false
+  notes: [Transverse inertia is a rod estimate (the published value looks too large for this rocket).]

@@ -1,0 +1,51 @@
+# Estes Alpha III on a C6-7. Masses match the 57.1 g launch / 46.3 g burnout rocket used by
+# yst-2803/rocket-sim. The geometry is approximate (measured from published dimensions:
+# 311 mm long, 25 mm body); fin planform and component masses are estimates.
+rocket:
+  name: Estes Alpha III
+  reference_diameter: 0.025
+  components:
+    - {type: nose, shape: ogive, length: 0.070, diameter: 0.025, mass: 0.0060}
+    - {type: body, position: 0.070, length: 0.241, diameter: 0.025, mass: 0.0090}
+    - {type: fins, count: 3, position: 0.256, root_chord: 0.055, tip_chord: 0.030, span: 0.045,
+       sweep: 0.030, thickness: 0.002, body_diameter: 0.025, mass: 0.0100, edge: rounded}
+    - {type: mass, name: parachute and wadding, position: 0.120, mass: 0.0090, length: 0.06}
+  recovery:
+    - {name: parachute, cds: 0.085, trigger: apogee, lag: 2.0, inflation_time: 0.3}
+motor:
+  eng_file: Estes_C6.eng
+  nozzle_position: 0.311
+aero:
+  backend: constant
+  cd: 0.56
+site:
+  elevation: 0.0
+  rail_length: 0.9
+  rail_elevation: 90.0
+  rail_azimuth: 0.0
+  wind: {model: none}
+sim:
+  method: RK45
+uncertainty:
+  mass_scale: {sigma: 0.02}
+  cd_scale: {sigma: 0.10}
+  impulse_scale: {sigma: 0.03}
+  wind_speed_offset: {sigma: 1.0}
+  wind_direction_offset: {sigma: 20.0}
+  rail_elevation_offset: {sigma: 1.0}
+  misalignment: {sigma: 0.2}
+  cds_scale: {sigma: 0.10}
+  lag_offset: {sigma: 0.3}
+meta:
+  key: alpha3
+  name: Estes Alpha III
+  team: Estes kit, as modelled by yst-2803/rocket-sim
+  country: ''
+  year: null
+  motor: Estes C6-7
+  measured_apogee: null
+  rocketpy_apogee: null
+  openrocket_apogee: 385.5
+  source: https://github.com/yst-2803/rocket-sim
+  hybrid: false
+  notes: ['Geometry is approximate; only the masses are matched. No flight data: the comparison figure is OpenRocket''s.']
