@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ark Flight Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* one world: a launch range at dusk. The sky scene carries the colour; panels around it stay quiet.
+     layout: header; a rocket library beside a wide stage with telemetry and transport laid over it; then four panels. */
+  --night: #03050b; --deep: #050a16; --panel: #0a1122; --line: rgba(90, 170, 255, 0.16);
+  --paper: #e8f1ff; --dim: #8698b8; --ember: #ff4058; --ice: #3fd0ff; --mint: #5cf2c2; --violet: #b18cff;
+  --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--night); color: var(--paper); font-family: var(--body); font-size: 14px; line-height: 1.45; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+a { color: var(--ice); }
+.app { max-width: 1480px; margin: 0 auto; padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; }
+.top .tag { margin-left: auto; }
+h1 { font-family: var(--display); font-weight: 800; font-size: 30px; letter-spacing: 0.04em; text-transform: uppercase; margin: 0; line-height: 1; }
+h1 em { font-style: normal; color: var(--ember); text-shadow: 0 0 24px rgba(255, 64, 88, 0.45); }
+.tag { font-family: var(--mono); font-size: 10.5px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; }
+.shell { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.shell.wide { grid-template-columns: minmax(0, 1fr); }
+.shell.wide .lib { display: none; }
+@media (max-width: 980px) { .shell { grid-template-columns: minmax(0, 1fr); } }
+
+.lib { background: linear-gradient(180deg, #0d1730, var(--panel) 30%); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; height: clamp(540px, min(60vw, 80vh), 920px); }
+@media (max-width: 980px) { .lib { height: auto; max-height: 300px; } }
+.search { width: 100%; background: var(--night); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+.search::placeholder { color: var(--dim); }
+.libhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.list { overflow-y: auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; margin-right: -4px; padding-right: 4px; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; border: 1px solid transparent; border-radius: 10px; padding: 8px 10px; background: none; text-align: left; width: 100%; transition: background .15s, border-color .15s; }
+.item:hover { background: rgba(90, 170, 255, 0.08); }
+.item[aria-current="true"] { border-color: var(--ember); background: rgba(255, 64, 88, 0.12); }
+.item .n { font-weight: 600; }
+.item .s { grid-column: 1; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .a { grid-row: 1 / span 2; grid-column: 2; font-family: var(--mono); font-size: 11px; text-align: right; color: var(--dim); }
+.item .a b { display: block; font-family: var(--display); font-size: 19px; font-weight: 800; color: var(--paper); line-height: 1; }
+.race { font-size: 11px; color: var(--violet); background: none; border: 1px solid rgba(177, 140, 255, 0.45); border-radius: 999px; padding: 1px 8px; margin-top: 3px; justify-self: start; }
+.race:hover, .race[aria-pressed="true"] { background: var(--violet); color: var(--night); }
+.empty { color: var(--dim); font-size: 13px; padding: 10px; }
+
+.stage { position: relative; height: clamp(540px, min(60vw, 80vh), 920px); border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--deep); box-shadow: 0 30px 90px -50px rgba(63, 208, 255, 0.45); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.glass { background: rgba(3, 8, 20, 0.58); border: 1px solid var(--line); border-radius: 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.hud { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; pointer-events: none; }
+.tele { display: flex; align-items: center; gap: 18px; padding: 8px 14px; min-width: 0; }
+.lbl { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.big { font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 0.95; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; min-width: 3.4ch; }
+.big small { font-size: 17px; font-weight: 600; color: var(--dim); margin-left: 3px; }
+.tele .vals { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 18px; padding-left: 16px; border-left: 1px solid var(--line); }
+.tele .state { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 1px solid var(--line); }
+.tele.off .vals, .tele.off .state { display: none; }
+.num { font-family: var(--mono); font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.num small { font-size: 10px; color: var(--dim); font-weight: 400; }
+.pill { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid currentColor; white-space: nowrap; }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.wind { display: flex; align-items: center; gap: 6px; }
+.wind svg { width: 24px; height: 24px; flex: none; }
+.hud .tools { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto; }
+@media (max-width: 1320px) { .tele .state { display: none; } }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; }
+.seg button { background: none; border: 0; border-radius: 9px; padding: 5px 11px; color: var(--dim); font-size: 12.5px; transition: background .15s, color .15s; }
+.seg button:hover { color: var(--paper); }
+.seg button[aria-pressed="true"] { background: rgba(90, 170, 255, 0.2); color: var(--paper); }
+.badge { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: var(--ember); color: #fff; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.toast { position: absolute; left: 50%; top: 24%; transform: translate(-50%, 12px) scale(.96); opacity: 0; pointer-events: none; text-align: center;
+  font-family: var(--display); font-weight: 800; font-size: clamp(34px, 5vw, 62px); letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 2px 30px rgba(6, 9, 24, 0.9);
+  transition: opacity .3s ease, transform .45s cubic-bezier(.2, .8, .2, 1); }
+.toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.toast.count { font-size: clamp(90px, 14vw, 170px); line-height: 1; }
+.toast small { display: block; font-family: var(--mono); font-weight: 400; font-size: 12px; letter-spacing: 0.08em; color: var(--dim); }
+.transport { position: absolute; left: 14px; right: 14px; bottom: 14px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+.trow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.play { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--ember); display: grid; place-items: center; flex: none; transition: transform .12s; }
+.play:hover { transform: scale(1.07); }
+.play svg { width: 16px; height: 16px; fill: #fff; }
+.btn { background: none; border: 1px solid var(--line); border-radius: 9px; padding: 5px 11px; color: var(--dim); font-size: 12.5px; transition: color .15s, border-color .15s; }
+.btn:hover { color: var(--paper); border-color: rgba(90, 170, 255, 0.45); }
+.btn.go { background: var(--ember); border-color: var(--ember); color: #fff; font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+.clock { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--dim); margin-left: auto; }
+.clock b { color: var(--paper); font-weight: 500; }
+.track { position: relative; height: 26px; }
+.track .bar { position: absolute; left: 0; right: 0; top: 10px; height: 6px; border-radius: 3px; overflow: hidden; display: flex; background: rgba(90, 170, 255, 0.12); }
+.track .bar span { height: 100%; opacity: .38; }
+.track .done { position: absolute; left: 0; top: 10px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ember), var(--ice)); pointer-events: none; }
+.track .thumb { position: absolute; top: 4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--paper); box-shadow: 0 0 12px rgba(63, 208, 255, 0.9); pointer-events: none; }
+.track .tick { position: absolute; top: 7px; width: 12px; height: 12px; margin-left: -6px; padding: 0; border-radius: 50%; border: 2px solid var(--paper); background: var(--night); z-index: 2; transition: transform .12s; }
+.track .tick.soft { border-color: var(--dim); width: 8px; height: 8px; top: 9px; margin-left: -4px; }
+.track .tick:hover { transform: scale(1.35); }
+.track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--dim); }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+
+.deck { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1240px) { .deck { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .deck { grid-template-columns: minmax(0, 1fr); } .stage { height: 74vh; min-height: 520px; } .hud { flex-direction: row; align-items: flex-start; } .tele .vals, .tele .state { display: none; } .big { font-size: 30px; } .hud .tools .seg:last-child { display: none; } .hud .tools .seg button { padding: 4px 8px; font-size: 11.5px; } .badge { top: 120px; } .clock { margin-left: 0; } .legend { display: none; } }
+.panel { background: linear-gradient(180deg, #0d1730, var(--panel) 45%); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+.tile .v { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: 13px; font-weight: 600; color: var(--dim); margin-left: 3px; }
+.tile .d { font-family: var(--mono); font-size: 10px; min-height: 14px; }
+.up { color: var(--mint); } .down { color: var(--ember); }
+.bars { display: flex; flex-direction: column; gap: 7px; }
+.brow { display: grid; grid-template-columns: 96px minmax(0, 1fr) 96px; gap: 8px; align-items: center; font-size: 12.5px; }
+.brow .k { color: var(--dim); }
+.brow .b { height: 9px; border-radius: 5px; background: rgba(90, 170, 255, 0.1); overflow: hidden; }
+.brow .b i { display: block; height: 100%; border-radius: 5px; transition: width .5s cubic-bezier(.2, .8, .2, 1); }
+.brow .x { font-family: var(--mono); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.brow .x small { color: var(--dim); }
+.parity { position: relative; height: 210px; }
+.parity canvas, .plot canvas, .dial canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.parity canvas { cursor: pointer; }
+.ctl { display: grid; grid-template-columns: 86px minmax(0, 1fr) 70px; align-items: center; gap: 10px; }
+.ctl label { font-size: 13px; color: var(--dim); }
+.ctl output { font-family: var(--mono); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range].sl { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: none; margin: 0; }
+input[type=range].sl::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(90, 170, 255, 0.22); }
+input[type=range].sl::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(90, 170, 255, 0.22); }
+input[type=range].sl::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ember); }
+input[type=range].sl::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: var(--paper); border: 3px solid var(--ember); }
+input[type=range].sl:disabled { opacity: .35; }
+.windrow { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; align-items: center; }
+.dial { width: 116px; height: 116px; cursor: crosshair; }
+.small { font-size: 12px; color: var(--dim); margin: 0; }
+.plot { position: relative; height: 96px; }
+.plot canvas { cursor: crosshair; }
+.prog { height: 6px; border-radius: 3px; background: rgba(90, 170, 255, 0.12); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 0; background: var(--ice); border-radius: 3px; }
+.stat { font-family: var(--mono); font-size: 11.5px; line-height: 1.7; }
+.stat b { font-family: var(--display); font-size: 22px; font-weight: 800; }
+.foot { color: var(--dim); font-size: 12px; max-width: 110ch; }
+kbd { font-family: var(--mono); font-size: 10.5px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .toast, .play, .seg button, .track .tick, .brow .b i, .item { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1><em>Ark</em> Flight Simulator</h1>
+    <span class="tag" id="tagline"></span>
+    <button class="btn" id="tg-lib" aria-pressed="true">Hide library</button>
+  </header>
+
+  <div class="shell">
+    <aside class="lib">
+      <div class="libhead"><span class="lbl">Rocket library</span><span class="lbl" id="libcount"></span></div>
+      <input class="search" id="search" type="search" placeholder="Search name, team, motor…" aria-label="Search the rocket library" autocomplete="off">
+      <div class="list" id="list"></div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <canvas id="scene" tabindex="0" aria-label="3D view of the flight. Drag to look around, scroll to zoom."></canvas>
+      <div class="hud">
+        <div class="tele glass" id="tele">
+          <div class="alt"><div class="lbl">Altitude</div><div class="big"><span id="t-alt">0</span><small>m</small></div></div>
+          <div class="vals">
+            <div><div class="lbl">Speed</div><div class="num"><span id="t-spd">0</span> <small>m/s</small></div></div>
+            <div><div class="lbl">Mach</div><div class="num" id="t-mach">0</div></div>
+            <div><div class="lbl">G-load</div><div class="num"><span id="t-g">1.0</span> <small>g</small></div></div>
+            <div><div class="lbl">Attack angle</div><div class="num"><span id="t-aoa">0</span><small>°</small></div></div>
+            <div><div class="lbl">Tilt</div><div class="num"><span id="t-tilt">0</span><small>°</small></div></div>
+            <div><div class="lbl">Dyn. pressure</div><div class="num"><span id="t-q">0</span> <small>kPa</small></div></div>
+          </div>
+          <div class="state">
+            <div class="pill" id="t-phase"><i></i><span>pad</span></div>
+            <div class="wind">
+              <svg viewBox="-16 -16 32 32" aria-hidden="true"><circle r="14" fill="none" stroke="rgba(90,170,255,.35)"/><text y="-7.5" text-anchor="middle" font-size="6" fill="#8698b8" font-family="monospace">N</text><g id="t-windarrow"><path d="M0 9 L0 -6 M-4 -2 L0 -7 L4 -2" fill="none" stroke="#3fd0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+              <div class="num" id="t-wind">calm</div>
+            </div>
+          </div>
+        </div>
+        <div class="tools">
+          <div class="seg glass" id="cams" role="group" aria-label="Camera">
+            <button data-cam="director" aria-pressed="true">Director</button><button data-cam="overview" aria-pressed="false">Overview</button><button data-cam="orbit" aria-pressed="false">Orbit</button><button data-cam="chase" aria-pressed="false">Chase</button>
+          </div>
+          <div class="seg glass" role="group" aria-label="Layers"><button id="tg-hud" aria-pressed="true">Readouts</button><button id="tg-wind" aria-pressed="false">Wind</button></div>
+        </div>
+      </div>
+      <div class="badge" id="badge" hidden></div>
+      <div class="toast" id="toast" aria-live="polite"></div>
+      <div class="transport glass">
+        <div class="trow">
+          <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 16 16"><path id="playicon" d="M3 1.5v13l11-6.5z"/></svg></button>
+          <button class="btn go" id="restart">Launch</button>
+          <div class="seg" id="speeds" role="group" aria-label="Playback speed"></div>
+          <span class="legend"><span><i style="background:var(--ember)"></i>powered</span><span><i style="background:var(--ice)"></i>coast</span><span><i style="background:var(--mint)"></i>under parachute</span><span id="lg-rival" hidden><i style="background:var(--violet)"></i><span id="lg-rival-name"></span></span></span>
+          <span class="clock" id="clock"></span>
+        </div>
+        <div class="track" id="track">
+          <div class="bar" id="bar"></div><div class="done" id="done"></div><div class="thumb" id="thumb"></div>
+          <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="Flight time">
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="deck">
+    <div class="panel">
+      <h2>Model against reality</h2>
+      <div class="bars" id="bars"></div>
+      <div class="parity"><canvas id="parity" aria-label="Simulated against measured apogee for every rocket in the library. Click a point to load that rocket."></canvas></div>
+      <p class="small" id="paritynote"></p>
+    </div>
+    <div class="panel">
+      <h2>What if <button class="btn" id="reset" hidden>Reset</button></h2>
+      <div class="windrow">
+        <div class="dial"><canvas id="dial" aria-label="Wind dial: drag to set where the wind comes from and how strong it is"></canvas></div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+          <div class="seg glass" id="windmode" role="group" aria-label="Wind" style="align-self:flex-start">
+            <button data-w="recorded" aria-pressed="true">Recorded</button><button data-w="custom" aria-pressed="false">My own</button>
+          </div>
+          <div class="stat" id="o-wind"></div>
+          <p class="small">Drag the dial: direction is where the wind comes from, distance from the centre is its speed.</p>
+        </div>
+      </div>
+      <div class="ctl"><label for="s-tilt">Rail tilt</label><input class="sl" type="range" id="s-tilt" min="0" max="25" step="1" value="0"><output id="o-tilt"></output></div>
+      <div class="ctl"><label for="s-cd">Drag</label><input class="sl" type="range" id="s-cd" min="70" max="130" step="1" value="100"><output id="o-cd"></output></div>
+      <div class="ctl"><label for="s-imp">Motor impulse</label><input class="sl" type="range" id="s-imp" min="90" max="110" step="1" value="100"><output id="o-imp"></output></div>
+      <div class="ctl"><label for="s-mass">Dry mass</label><input class="sl" type="range" id="s-mass" min="80" max="120" step="1" value="100"><output id="o-mass"></output></div>
+      <p class="small" id="labnote"></p>
+    </div>
+    <div class="panel">
+      <h2>Where will it land</h2>
+      <p class="small">Fly this rocket 200 more times, each with slightly different mass, drag, motor, wind and rail angle, and see where they come down.</p>
+      <button class="btn go" id="mc-run" style="align-self:flex-start">Fly 200 variations</button>
+      <div class="prog"><i id="mc-prog"></i></div>
+      <div class="stat" id="mc-stat">Not run yet for these conditions.</div>
+      <div class="parity" style="height:200px"><canvas id="mcmap" aria-label="Map of simulated landing points, seen from above"></canvas></div>
+      <p class="small">Spreads (one standard deviation): mass 1%, drag 5%, impulse 3%, wind 1.5 m/s and 15°, rail tilt 1°, heading 3°, parachute 10%. These are assumptions. Gusts and thrust misalignment are left out here, so the full Python study gives a wider spread.</p>
+    </div>
+    <div class="panel">
+      <h2>This flight</h2>
+      <div class="tiles" id="tiles"></div>
+      <div class="plot"><canvas id="p-alt"></canvas></div>
+      <div class="plot"><canvas id="p-spd"></canvas></div>
+      <div class="plot"><canvas id="p-g"></canvas></div>
+    </div>
+  </section>
+  <p class="foot" id="foot"></p>
+</div>
+
+<script>/* ark in the browser: a fixed-step RK4 port of the Python core's equations of motion
+   (src/ark/dynamics.py, flight.py), used by the replay page for live "what if" flights.
+   It reads a model exported by scripts/build_web.py. tests/test_web_model.py checks it against
+   the Python core. Conventions are the same: launch frame East/North/Up, body x towards the nose,
+   quaternion scalar-first body -> launch, stations in metres from the nose tip. */
+(function (root) {
+  "use strict";
+  const G0 = 9.80665, R_AIR = 287.05287, GAMMA = 1.4, R_EARTH = 6371000, R0 = 6356766, GMR = G0 / R_AIR;
+  const LAYERS = [[0, 288.15, -0.0065], [11000, 216.65, 0], [20000, 216.65, 0.001], [32000, 228.65, 0.0028], [47000, 270.65, 0]];
+  const PB = [101325];
+  for (let i = 0; i < LAYERS.length - 1; i++) {
+    const [h0, T0, L] = LAYERS[i], h1 = LAYERS[i + 1][0];
+    PB.push(L === 0 ? PB[i] * Math.exp(-GMR * (h1 - h0) / T0) : PB[i] * Math.pow((T0 + L * (h1 - h0)) / T0, -GMR / L));
+  }
+  const geop = z => R0 * z / (R0 + z);
+  const suth = T => 1.458e-6 * Math.pow(T, 1.5) / (T + 110.4);
+  function airOf(T, p) { return { T, p, rho: p / (R_AIR * T), a: Math.sqrt(GAMMA * R_AIR * T), mu: suth(T) }; }
+  function isa(z, dT) {
+    const h = Math.min(Math.max(geop(z), -5000), 46999);
+    let i = 0; while (i < LAYERS.length - 2 && h >= LAYERS[i + 1][0]) i++;
+    const [h0, T0, L] = LAYERS[i], T = T0 + L * (h - h0);
+    const p = L === 0 ? PB[i] * Math.exp(-GMR * (h - h0) / T0) : PB[i] * Math.pow(T / T0, -GMR / L);
+    return airOf(T + (dT || 0), p);
+  }
+  function interp(x, xs, ys) {
+    const n = xs.length;
+    if (x <= xs[0]) return ys[0];
+    if (x >= xs[n - 1]) return ys[n - 1];
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+    return ys[lo] + (ys[hi] - ys[lo]) * (x - xs[lo]) / (xs[hi] - xs[lo]);
+  }
+  const windVec = (speed, fromDeg) => { const a = fromDeg * Math.PI / 180; return [-speed * Math.sin(a), -speed * Math.cos(a)]; };
+
+  function makeEnv(m, o) {
+    const e = m.env, s = e.sounding, w = m.wind;
+    function air(z) {
+      if (!s) return isa(z + e.elevation, e.dT);
+      const h = geop(z + e.elevation), n = s.h.length, T = interp(h, s.h, s.T);
+      let lnp;
+      if (h < s.h[0]) lnp = s.lnp[0] - GMR * (h - s.h[0]) / s.T[0];
+      else if (h > s.h[n - 1]) lnp = s.lnp[n - 1] - GMR * (h - s.h[n - 1]) / s.T[n - 1];
+      else lnp = interp(h, s.h, s.lnp);
+      return airOf(T, Math.exp(lnp));
+    }
+    const custom = o.windMode === "custom" ? windVec(o.windSpeed || 0, o.windFrom || 0) : null;
+    function mean(z) {
+      if (custom) return custom;
+      if (w.model === "constant") return windVec(w.speed, w.direction);
+      if (w.model === "power_law") return windVec(w.speed * Math.pow(Math.max(z, 1) / w.ref_height, w.exponent), w.direction);
+      if (w.model === "sounding" && s) { const h = geop(z + e.elevation); return [interp(h, s.h, s.u), interp(h, s.h, s.v)]; }
+      return [0, 0];
+    }
+    const dS = o.windSpeedOffset || 0, dD = o.windDirOffset || 0;
+    function wind(z) {          // optional offsets on speed and direction, as the Python core's Monte Carlo applies them
+      const m0 = mean(z); if (!dS && !dD) return m0;
+      const sp = Math.hypot(m0[0], m0[1]);
+      if (sp > 1e-9) return windVec(Math.max(0, sp + dS), Math.atan2(-m0[0], -m0[1]) * 180 / Math.PI + dD);
+      return dS > 0 ? windVec(dS, (o.windFrom != null ? o.windFrom : w.direction || 0) + dD) : m0;
+    }
+    const g = z => G0 * Math.pow(R_EARTH / (R_EARTH + z + e.elevation), 2);
+    return { air, wind, g };
+  }
+
+  function makeVehicle(m, o) {
+    const mo = m.motor, ms = m.mass, ae = m.aero, env = makeEnv(m, o);
+    const kI = o.impulseScale || 1, kCd = (o.dragScale || 1) * (ae.cd_scale || 1), kM = o.massScale || 1;
+    function seg(t) { let lo = 0, hi = mo.t.length - 1; while (hi - lo > 1) { const k = (lo + hi) >> 1; if (mo.t[k] <= t) lo = k; else hi = k; } return lo; }
+    function thrust(t) {
+      if (t <= 0 || t >= mo.burn_time) return 0;
+      const i = seg(t); return kI * (mo.f[i] + (mo.f[i + 1] - mo.f[i]) * (t - mo.t[i]) / (mo.t[i + 1] - mo.t[i]));
+    }
+    function burned(t) {   // fraction of total impulse delivered
+      if (t <= 0) return 0; if (t >= mo.burn_time) return 1;
+      const i = seg(t), dt = t - mo.t[i], sl = (mo.f[i + 1] - mo.f[i]) / (mo.t[i + 1] - mo.t[i]);
+      return (mo.cum[i] + mo.f[i] * dt + 0.5 * sl * dt * dt) / mo.total_impulse;
+    }
+    const mdot = t => mo.propellant_mass * thrust(t) / (kI * mo.total_impulse);
+    function massAt(t) {
+      const mp = mo.propellant_mass * (1 - burned(t)), mass = kM * ms.m_dry + mp;
+      const xcg = (kM * ms.s1 + mp * ms.xp) / mass;
+      return [mass, xcg, kM * ms.Ia_dry + mp * ms.kp_a2, kM * ms.j + mp * (ms.kp_t2 + ms.xp * ms.xp) - mass * xcg * xcg];
+    }
+    const inertiaRate = t => { const h = 1e-3; return (massAt(t + h)[3] - massAt(Math.max(t - h, 0))[3]) / (h + Math.min(t, h)); };
+    function cd(mach, thrusting) {
+      if (ae.backend === "constant") return ae.cd * kCd;
+      return interp(mach, ae.table.m, thrusting ? ae.table.on : ae.table.off) * kCd;
+    }
+    function normal(mach) {
+      const mm = Math.min(mach, 0.8), beta = Math.sqrt(1 - mm * mm), out = ae.fixed.slice();
+      for (const [n, cr, ct, s, sw, rb, xcp] of ae.fins) {
+        const lf = Math.hypot(s, sw + ct / 2 - cr / 2), k = 1 + rb / (s + rb);
+        out.push([k * 4 * n * Math.pow(s / ae.d_ref, 2) / (1 + Math.sqrt(1 + Math.pow(beta * 2 * lf / (cr + ct), 2))), xcp]);
+      }
+      return out;
+    }
+    const el = (o.railElevation != null ? o.railElevation : m.rail.elevation) * Math.PI / 180, az = (m.rail.azimuth + (o.azimuthOffset || 0)) * Math.PI / 180;
+    const dir = [Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el)];
+
+    function railDeriv(t, y) {
+      const v = y[1], z = y[0] * dir[2], air = env.air(z), mass = massAt(t)[0];
+      const drag = v > 1e-3 ? 0.5 * air.rho * v * v * ae.A_ref * cd(v / air.a, true) : 0;
+      const a = (thrust(t) - drag) / mass - env.g(z) * dir[2];
+      return (a < 0 && y[0] <= 0 && v <= 0) ? [0, 0] : [v, a];
+    }
+    function body(y, t) {   // air-relative velocity in the body frame, plus the rotation matrix
+      const n = Math.hypot(y[6], y[7], y[8], y[9]), a0 = y[6] / n, a1 = y[7] / n, a2 = y[8] / n, a3 = y[9] / n;
+      const w = env.wind(y[2]), rx = y[3] - w[0], ry = y[4] - w[1], rz = y[5];
+      const R = [1 - 2 * (a2 * a2 + a3 * a3), 2 * (a1 * a2 - a0 * a3), 2 * (a1 * a3 + a0 * a2),
+                 2 * (a1 * a2 + a0 * a3), 1 - 2 * (a1 * a1 + a3 * a3), 2 * (a2 * a3 - a0 * a1),
+                 2 * (a1 * a3 - a0 * a2), 2 * (a2 * a3 + a0 * a1), 1 - 2 * (a1 * a1 + a2 * a2)];
+      const ub = R[0] * rx + R[3] * ry + R[6] * rz, vb = R[1] * rx + R[4] * ry + R[7] * rz, wb = R[2] * rx + R[5] * ry + R[8] * rz;
+      return { R, ub, vb, wb, V: Math.hypot(ub, vb, wb), n2: n * n };
+    }
+    function deriv6(t, y) {
+      const b = body(y, t), R = b.R, [mass, xcg, Ia, It] = massAt(t), air = env.air(y[2]);
+      const wx = y[10], wy = y[11], wz = y[12], thrusting = t < mo.burn_time;
+      let Fx = 0, Fy = 0, Fz = 0, My = 0, Mz = 0;
+      if (b.V > 1e-3) {
+        const mach = b.V / air.a, qA = 0.5 * air.rho * b.V * b.V * ae.A_ref;
+        Fx = -qA * cd(mach, thrusting) * b.ub / b.V;
+        for (const [cna, xs] of normal(mach)) {
+          const xb = xcg - xs, fy = -qA * cna * (b.vb + wz * xb) / b.V, fz = -qA * cna * (b.wb - wy * xb) / b.V;
+          Fy += fy; Fz += fz; My -= xb * fz; Mz += xb * fy;
+        }
+      }
+      const T = thrust(t);
+      if (T > 0) {
+        Fx += T;
+        if (m.jet_damping) { const c = mdot(t) * Math.pow(ms.nozzle - xcg, 2); My -= c * wy; Mz -= c * wz; }
+      }
+      if (m.inertia_rate && thrusting) { const di = inertiaRate(t); My -= di * wy; Mz -= di * wz; }
+      const k = 1 - b.n2, q0 = y[6], q1 = y[7], q2 = y[8], q3 = y[9];
+      return [y[3], y[4], y[5],
+        (R[0] * Fx + R[1] * Fy + R[2] * Fz) / mass, (R[3] * Fx + R[4] * Fy + R[5] * Fz) / mass, (R[6] * Fx + R[7] * Fy + R[8] * Fz) / mass - env.g(y[2]),
+        -0.5 * (q1 * wx + q2 * wy + q3 * wz) + k * q0, 0.5 * (q0 * wx + q2 * wz - q3 * wy) + k * q1,
+        0.5 * (q0 * wy + q3 * wx - q1 * wz) + k * q2, 0.5 * (q0 * wz + q1 * wy - q2 * wx) + k * q3,
+        0, (My - (Ia - It) * wx * wz) / It, (Mz - (It - Ia) * wx * wy) / It];
+    }
+    function observe(t, y) {
+      const b = body(y, t), air = env.air(Math.max(y[2], 0));
+      return { alpha: b.V > 1e-3 ? Math.atan2(Math.hypot(b.vb, b.wb), b.ub) * 180 / Math.PI : 0, mach: b.V / air.a, thrust: thrust(t), q: 0.5 * air.rho * b.V * b.V };
+    }
+    return { env, dir, el, az, thrust, massAt, railDeriv, deriv6, observe, burn: mo.burn_time };
+  }
+
+  function rk4(f, t, y, h) {
+    const n = y.length, k1 = f(t, y), y2 = new Array(n), y3 = new Array(n), y4 = new Array(n), out = new Array(n);
+    for (let i = 0; i < n; i++) y2[i] = y[i] + h / 2 * k1[i];
+    const k2 = f(t + h / 2, y2); for (let i = 0; i < n; i++) y3[i] = y[i] + h / 2 * k2[i];
+    const k3 = f(t + h / 2, y3); for (let i = 0; i < n; i++) y4[i] = y[i] + h * k3[i];
+    const k4 = f(t + h, y4); for (let i = 0; i < n; i++) out[i] = y[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
+    return out;
+  }
+  const lerp = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+  function railQuat(el, az) {   // body x along the rail; body z as close to Up as possible (North if vertical)
+    const x = [Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el)];
+    const ref = Math.abs(x[2]) < 0.999999 ? [0, 0, 1] : [0, 1, 0], d = ref[0] * x[0] + ref[1] * x[1] + ref[2] * x[2];
+    let z = ref.map((r, i) => r - d * x[i]); const zn = Math.hypot(...z); z = z.map(v => v / zn);
+    const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    const a = x[0], b = y[0], c = z[0], dd = x[1], e = y[1], f = z[1], g = x[2], h = y[2], i = z[2], tr = a + e + i;
+    let q;
+    if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; q = [0.25 * s, (h - f) / s, (c - g) / s, (dd - b) / s]; }
+    else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; q = [(h - f) / s, 0.25 * s, (b + dd) / s, (c + g) / s]; }
+    else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; q = [(c - g) / s, (b + dd) / s, 0.25 * s, (f + h) / s]; }
+    else { const s = Math.sqrt(1 + i - a - e) * 2; q = [(dd - b) / s, (c + g) / s, (f + h) / s, 0.25 * s]; }
+    const n = Math.hypot(...q); return q.map(v => v / n);
+  }
+
+  /* Fly one rocket. o: { windMode: 'recorded' | 'custom', windSpeed, windFrom, railElevation, dragScale, impulseScale, massScale,
+     windSpeedOffset, windDirOffset, azimuthOffset, cdsScale, fast }. With fast: true only the summary is returned (for Monte Carlo). */
+  function simulate(m, o) {
+    o = o || {};
+    const v = makeVehicle(m, o), fast = !!o.fast;
+    const S = { t: [], x: [], y: [], z: [], vx: [], vy: [], vz: [], q0: [], q1: [], q2: [], q3: [], alpha_deg: [], mach: [], thrust: [], qdyn: [], phase: [], speed: [] };
+    const events = [], qRail = railQuat(v.el, v.az), qUp = railQuat(Math.PI / 2, 0);
+    const push = (t, p, vel, q, ph, ob) => {
+      if (fast) return;
+      S.vx.push(vel[0]); S.vy.push(vel[1]); S.vz.push(vel[2]); S.qdyn.push(ob.q || 0);
+      S.t.push(t); S.x.push(p[0]); S.y.push(p[1]); S.z.push(p[2]); S.q0.push(q[0]); S.q1.push(q[1]); S.q2.push(q[2]); S.q3.push(q[3]);
+      S.alpha_deg.push(ob.alpha); S.mach.push(ob.mach); S.thrust.push(ob.thrust); S.phase.push(ph); S.speed.push(Math.hypot(vel[0], vel[1], vel[2]));
+    };
+    const sum = { max_speed: 0, max_mach: 0 };
+    // pad
+    const excess = t => v.thrust(t) - v.massAt(t)[0] * v.env.g(0) * v.dir[2];
+    let tlo = null;
+    for (let i = 0; i < 4000; i++) { const b = v.burn * (i + 1) / 4000; if (excess(b) > 0) { let lo = v.burn * i / 4000, hi = b; for (let k = 0; k < 50; k++) { const md = 0.5 * (lo + hi); if (excess(md) <= 0) lo = md; else hi = md; } tlo = hi; break; } }
+    if (tlo === null) return { failed: "Thrust never exceeds weight: the rocket stays on the pad." };
+    push(0, [0, 0, 0], [0, 0, 0], qRail, 0, { alpha: 0, mach: 0, thrust: 0 });
+    events.push({ name: "liftoff", t: tlo });
+    // rail
+    let t = tlo, yr = [0, 0], n = 0; const hr = 0.0005, Lr = m.rail.length;
+    for (;;) {
+      const y1 = rk4(v.railDeriv, t, yr, hr);
+      if (y1[0] >= Lr) { const f = (Lr - yr[0]) / (y1[0] - yr[0]); t += f * hr; yr = lerp(yr, y1, f); break; }
+      t += hr; yr = y1;
+      if (++n % 40 === 0) push(t, v.dir.map(d => d * yr[0]), v.dir.map(d => d * yr[1]), qRail, 1, { alpha: 0, mach: yr[1] / v.env.air(0).a, thrust: v.thrust(t) });
+      if (t > tlo + 30) return { failed: "The rocket did not clear the rail." };
+    }
+    let y = [v.dir[0] * yr[0], v.dir[1] * yr[0], v.dir[2] * yr[0], v.dir[0] * yr[1], v.dir[1] * yr[1], v.dir[2] * yr[1], qRail[0], qRail[1], qRail[2], qRail[3], 0, 0, 0];
+    sum.rail_exit_speed = yr[1]; sum.rail_exit_alpha = v.observe(t, y).alpha;
+    events.push({ name: "rail_exit", t });
+    // free flight (6DOF)
+    const rec = (m.recovery || []).map(r => Object.assign({ lag: 0, inflation_time: 0.5 }, r, { cds: r.cds * (o.cdsScale || 1) }));
+    const apoDev = rec.filter(r => r.trigger === "apogee"), altDev = rec.filter(r => r.trigger !== "apogee");
+    const h6 = fast ? 0.004 : 0.002; let zmax = 0, tzmax = t, tAp = null, tSwitch = Infinity, landed = false, burnt = t >= v.burn; n = 0;
+    const store6 = (ph) => { if (fast) return; const ob = v.observe(t, y); push(t, y, [y[3], y[4], y[5]], [y[6], y[7], y[8], y[9]], ph, ob); };
+    store6(2);
+    for (;;) {
+      let h = h6;
+      if (!burnt && t + h >= v.burn) h = v.burn - t;
+      if (t + h >= tSwitch) h = tSwitch - t;
+      let y1 = h > 0 ? rk4(v.deriv6, t, y, h) : y;
+      const qn = Math.hypot(y1[6], y1[7], y1[8], y1[9]); for (let i = 6; i < 10; i++) y1[i] /= qn;
+      if (y1[2] < 0 && y[2] >= 0 && h > 0) { const f = y[2] / (y[2] - y1[2]); t += f * h; y = lerp(y, y1, f); landed = true; store6(tAp === null && !burnt ? 2 : 3); break; }
+      if (tAp === null && y[5] > 0 && y1[5] <= 0) {
+        const f = y[5] / (y[5] - y1[5]), ya = lerp(y, y1, f); tAp = t + f * h;
+        events.push({ name: "apogee", t: tAp, altitude: ya[2], x: ya[0], y: ya[1] });
+        sum.apogee = ya[2]; sum.apogee_time = tAp;
+        if (apoDev.length) tSwitch = tAp + Math.min(...apoDev.map(r => r.lag));
+      }
+      t += h; y = y1;
+      if (y[2] > zmax) { zmax = y[2]; tzmax = t; }
+      const sp = Math.hypot(y[3], y[4], y[5]); if (sp > sum.max_speed) sum.max_speed = sp;
+      if (!burnt && t >= v.burn - 1e-12) { burnt = true; events.push({ name: "burnout", t, altitude: y[2] }); store6(3); }
+      if (++n % 10 === 0 && !fast) { store6(burnt ? 3 : 2); const mc = S.mach[S.mach.length - 1]; if (mc > sum.max_mach) sum.max_mach = mc; }
+      if (t >= tSwitch - 1e-12) break;
+      if (tAp !== null && !apoDev.length && altDev.length && y[2] <= Math.max(...altDev.map(r => r.trigger))) break;
+      if (t > 900) return { failed: "The flight did not end." };
+    }
+    if (sum.apogee == null) { sum.apogee = zmax; sum.apogee_time = tzmax; }
+    // parachute descent (3DOF)
+    if (!landed && rec.length) {
+      store6(3);
+      const mass = v.massAt(t)[0], deployed = [], scheduled = apoDev.map(r => [tAp + r.lag, r]), pending = altDev.slice();
+      const cds = tt => { let s = 1e-9; for (const [td, r] of deployed) s += r.cds * (r.inflation_time <= 0 ? 1 : Math.min(Math.max((tt - td) / r.inflation_time, 0), 1)); return s; };
+      const f3 = (tt, s) => { const z = Math.max(s[2], 0), air = v.env.air(z), w = v.env.wind(z), rx = s[3] - w[0], ry = s[4] - w[1], rz = s[5], k = 0.5 * air.rho * Math.hypot(rx, ry, rz) * cds(tt) / mass; return [s[3], s[4], s[5], -k * rx, -k * ry, -k * rz - v.env.g(z)]; };
+      let s = y.slice(0, 6); const hd = 0.02; n = 0;
+      for (;;) {
+        for (let i = pending.length - 1; i >= 0; i--) if (s[2] <= pending[i].trigger) { scheduled.push([t + pending[i].lag, pending[i]]); pending.splice(i, 1); }
+        for (let i = scheduled.length - 1; i >= 0; i--) if (scheduled[i][0] <= t + 1e-9) { deployed.push([t, scheduled[i][1]]); events.push({ name: "deploy:" + (scheduled[i][1].name || "parachute"), t }); scheduled.splice(i, 1); }
+        let h = hd; for (const [td] of scheduled) if (t + h > td) h = Math.max(td - t, 1e-6);
+        const s1 = rk4(f3, t, s, h);
+        if (s1[2] <= 0) { const f = s[2] / (s[2] - s1[2]); t += f * h; s = lerp(s, s1, f); break; }
+        t += h; s = s1;
+        if (++n % 2 === 0 && !fast) { const air = v.env.air(Math.max(s[2], 0)); push(t, s, [s[3], s[4], s[5]], qUp, 4, { alpha: 0, mach: Math.hypot(s[3], s[4], s[5]) / air.a, thrust: 0 }); }
+        if (t > 3600) return { failed: "The descent did not end." };
+      }
+      y = s;
+    }
+    push(t, [y[0], y[1], 0], [y[3], y[4], y[5]], rec.length && !landed ? qUp : [y[6] || qUp[0], y[7] || qUp[1], y[8] || qUp[2], y[9] || qUp[3]], 5, { alpha: 0, mach: 0, thrust: 0 });
+    events.push({ name: "landing", t, x: y[0], y: y[1] });
+    for (let i = 0; i < S.t.length; i++) if (S.t[i] > sum.apogee_time) S.alpha_deg[i] = 0;
+    sum.landing_x = y[0]; sum.landing_y = y[1]; sum.landing_distance = Math.hypot(y[0], y[1]); sum.flight_time = t; sum.impact_speed = Math.hypot(y[3], y[4], y[5]);
+    events.sort((a, b) => a.t - b.t);
+    return { samples: S, events, summary: sum };
+  }
+  function windAt(m, o, z) { const w = makeEnv(m, o || {}).wind(z); return { east: w[0], north: w[1], speed: Math.hypot(w[0], w[1]), from: (Math.atan2(-w[0], -w[1]) * 180 / Math.PI + 360) % 360 }; }
+
+  const api = { simulate, windAt, isa, env: makeEnv };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ArkSim = api;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+const DATA = {"first":"ndrt_2020","library":[{"key":"ndrt_2020","name":"NDRT launch vehicle","team":"Notre Dame Rocket Team","country":"USA","year":2020,"motor":"Cesaroni L1395","measured":1320.29,"rocketpy":1293.43,"openrocket":null,"model_apogee":1287.034022,"notes":["Transverse inertia is a rod estimate (the published value looks too large for this rocket)."],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/ndrt_2020_flight_sim.html","rocket":{"name":"Notre Dame Rocket Team (2020)","length":3.391,"reference_diameter":0.203,"components":[{"type":"nose","shape":"ogive","length":0.61,"diameter":0.203},{"type":"body","position":0.61,"length":0.59,"diameter":0.203},{"type":"transition","position":1.2,"length":0.127,"fore_diameter":0.203,"aft_diameter":0.155},{"type":"body","position":1.327,"length":2.064,"diameter":0.155},{"type":"fins","count":4,"position":3.05,"root_chord":0.152,"tip_chord":0.0762,"span":0.165,"sweep":0.0381,"body_diameter":0.155}]},"model":{"mass":{"m_dry":20.846,"s1":30.390164,"j":67.903868,"Ia_dry":0.162419,"xp":3.041,"kp_a2":0.000656,"kp_t2":0.023547,"nozzle":3.391},"motor":{"t":[0.0,0.02,0.04,0.1,0.2,0.4,0.8,1.1,2.4,2.8,3.0,3.18,3.35,3.45],"f":[0.0,100.0,1400.0,1800.0,1500.0,1540.0,1591.0,1641.0,1481.0,1446.0,1500.0,830.0,100.0,0.0],"cum":[0.0,1.0,16.0,112.0,277.0,581.0,1207.2,1692.0,3721.3,4306.7,4601.3,4811.0,4890.05,4895.05],"propellant_mass":2.475,"total_impulse":4895.05,"burn_time":3.45},"aero":{"backend":"constant","cd":0.44,"d_ref":0.203,"A_ref":0.032365,"cd_scale":1.0,"fixed":[[2.0,0.28426],[-0.833993,1.260662]],"fins":[[4,0.152,0.0762,0.165,0.0381,0.0775,3.096515]]},"env":{"elevation":206.0,"dT":0.0,"sounding":{"h":[133.3,339.7,550.2,766.5,990.0,1219.1,1453.5,1693.8,1940.7,2194.8,2456.6,3004.6,3585.7,4202.9],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021],"T":[278.64,277.37,275.81,277.48,277.86,276.5,274.96,273.85,273.38,272.96,272.32,269.82,265.6,260.88],"u":[1.88,3.62,7.49,11.34,11.01,12.43,14.54,16.28,16.47,15.47,15.05,15.2,15.72,17.48],"v":[3.69,6.41,7.88,5.08,5.47,6.92,6.88,4.69,1.18,-1.41,-2.02,-0.86,0.34,-0.63]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":1.962,"elevation":90.0,"azimuth":181.0},"recovery":[{"name":"drogue","cds":0.4378,"trigger":"apogee","lag":1.0,"inflation_time":0.5},{"name":"main","cds":16.05,"trigger":167.64,"lag":1.0,"inflation_time":1.0}],"jet_damping":true,"inertia_rate":true}},{"key":"bella_lui","name":"Bella Lui","team":"EPFL Rocket Team","country":"Switzerland","year":2020,"motor":"AeroTech K828FJ","measured":458.97,"rocketpy":460.54,"openrocket":null,"model_apogee":461.463498,"notes":["Transverse inertia is a rod estimate (the published value looks too small for this rocket)."],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/bella_lui_flight_sim.html","rocket":{"name":"EPFL Bella Lui (2020)","length":2.6776,"reference_diameter":0.156,"components":[{"type":"nose","shape":"ogive","length":0.242,"diameter":0.156},{"type":"body","position":0.242,"length":2.3856,"diameter":0.156},{"type":"transition","position":2.6276,"length":0.05,"fore_diameter":0.156,"aft_diameter":0.135},{"type":"fins","count":3,"position":2.292,"root_chord":0.28,"tip_chord":0.125,"span":0.2,"sweep":0.155,"body_diameter":0.156}]},"model":{"mass":{"m_dry":18.227,"s1":28.106034,"j":54.239504,"Ia_dry":0.064244,"xp":2.3776,"kp_a2":0.00034,"kp_t2":0.020354,"nozzle":2.6776},"motor":{"t":[0.0,0.01,0.02,0.04,0.06,0.08,0.13,0.2,0.5,0.65,1.0,1.08,1.19,1.42,1.51,1.69,1.75,1.83,1.89,1.95,2.0,2.15,2.2,2.23,2.27,2.33,2.39,2.5],"f":[0.0,1112.06,1238.6,1303.79,1135.06,1077.54,1031.53,1016.19,993.18,1004.68,985.51,974.01,974.01,954.83,935.66,912.65,885.81,893.48,843.63,774.6,667.23,444.82,364.29,260.76,184.06,111.21,49.85,0.0],"cum":[0.0,5.5603,17.3136,42.7375,67.126,89.252,141.97875,213.64895,515.05445,664.89395,1013.1772,1091.558,1198.6991,1420.5157,1505.58775,1671.93565,1725.88945,1797.06105,1849.17435,1897.72125,1933.767,2017.17075,2037.3985,2046.77425,2055.67065,2064.52875,2069.36055,2072.1023],"propellant_mass":0.824,"total_impulse":2072.1023,"burn_time":2.5},"aero":{"backend":"lookup","table":{"m":[0.01,0.02,0.04,0.28,0.29,0.45,0.49],"off":[0.51,0.46,0.43,0.43,0.44,0.44,0.46],"on":[0.51,0.46,0.43,0.43,0.44,0.44,0.46]},"d_ref":0.156,"A_ref":0.019113,"cd_scale":1.0,"fixed":[[2.0,0.112772],[-0.502219,2.651999]],"fins":[[3,0.28,0.125,0.2,0.155,0.078,2.41271]]},"env":{"elevation":407.0,"dT":0.0,"sounding":{"h":[240.2,452.7,669.8,891.8,1118.4,1350.5,1588.5,1833.1,2084.2,2342.2,2607.4,3161.3,3749.0,4374.7],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021],"T":[287.62,286.18,285.17,283.3,281.47,280.71,279.75,279.19,277.96,276.71,275.42,272.52,268.88,264.97],"u":[0.72,0.73,0.62,0.84,2.15,5.14,7.31,9.15,10.55,11.14,10.86,9.27,10.54,13.35],"v":[1.16,1.11,0.99,1.69,2.93,3.83,3.5,2.8,2.22,1.82,1.38,0.23,-3.0,-6.38]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":3.5644,"elevation":89.0,"azimuth":45.0},"recovery":[{"name":"drogue","cds":0.7854,"trigger":"apogee","lag":1.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"alpha3","name":"Estes Alpha III","team":"Estes kit, as modelled by yst-2803/rocket-sim","country":"","year":null,"motor":"Estes C6-7","measured":null,"rocketpy":null,"openrocket":385.5,"model_apogee":376.822187,"notes":["Geometry is approximate; only the masses are matched. No flight data: the comparison figure is OpenRocket's."],"hybrid":false,"source":"https://github.com/yst-2803/rocket-sim","rocket":{"name":"Estes Alpha III","length":0.316,"reference_diameter":0.025,"components":[{"type":"nose","shape":"ogive","length":0.07,"diameter":0.025},{"type":"body","position":0.07,"length":0.241,"diameter":0.025},{"type":"fins","count":3,"position":0.256,"root_chord":0.055,"tip_chord":0.03,"span":0.045,"sweep":0.03,"body_diameter":0.025}]},"model":{"mass":{"m_dry":0.0463,"s1":0.009364,"j":0.002316,"Ia_dry":1.5e-05,"xp":0.276,"kp_a2":3.8e-05,"kp_t2":0.000314,"nozzle":0.311},"motor":{"t":[0.0,0.031,0.092,0.139,0.192,0.209,0.231,0.248,0.292,0.37,0.475,0.671,0.702,0.723,0.85,1.063,1.211,1.242,1.303,1.468,1.656,1.821,1.834,1.847,1.86],"f":[0.0,0.946,4.826,9.936,14.09,11.446,7.381,6.151,5.489,4.921,4.448,4.258,4.542,4.164,4.448,4.353,4.353,4.069,4.258,4.353,4.448,4.448,2.933,1.325,0.0],"cum":[0.0,0.014663,0.190709,0.537616,1.174305,1.391361,1.598458,1.71348,1.96956,2.37555,2.867422,3.72061,3.85701,3.948423,4.495285,5.432592,6.076836,6.207377,6.46135,7.171758,7.999052,8.732972,8.780949,8.808626,8.817238],"propellant_mass":0.0108,"total_impulse":8.817238,"burn_time":1.86},"aero":{"backend":"constant","cd":0.56,"d_ref":0.025,"A_ref":0.000491,"cd_scale":1.0,"fixed":[[2.0,0.03262]],"fins":[[3,0.055,0.03,0.045,0.03,0.0125,0.280461]]},"env":{"elevation":0.0,"dT":0.0,"sounding":null},"wind":{"model":"none","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":0.9,"elevation":90.0,"azimuth":0.0},"recovery":[{"name":"parachute","cds":0.085,"trigger":"apogee","lag":2.0,"inflation_time":0.3}],"jet_damping":true,"inertia_rate":true}},{"key":"valetudo","name":"Valetudo","team":"Projeto Jupiter","country":"Brazil","year":2019,"motor":"Keron (student-built solid)","measured":860.0,"rocketpy":825.39,"openrocket":null,"model_apogee":813.125273,"notes":["Standard atmosphere, no wind; no recorded weather profile."],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/valetudo_flight_sim.html","rocket":{"name":"Valetudo (2019)","length":2.158,"reference_diameter":0.0809,"components":[{"type":"nose","shape":"ogive","length":0.274,"diameter":0.0809},{"type":"body","position":0.274,"length":1.884,"diameter":0.0809},{"type":"fins","count":3,"position":2.04,"root_chord":0.058,"tip_chord":0.018,"span":0.077,"sweep":0.04,"body_diameter":0.0809}]},"model":{"mass":{"m_dry":8.257,"s1":9.363438,"j":14.293139,"Ia_dry":0.007,"xp":1.738,"kp_a2":0.000214,"kp_t2":0.046982,"nozzle":2.158},"motor":{"t":[0.0,0.0332,0.0664,0.0995,0.1327,0.1659,0.1991,0.2322,0.2654,0.2986,0.3318,0.3649,0.3981,0.4313,0.4645,0.4976,0.5308,0.564,0.5972,0.6303,0.6635,0.6967,0.7299,0.7631,0.7962,0.8294,0.8626,0.8958,0.9289,0.9621,0.9953,1.0285,1.0616,1.0948,1.128,1.1612,1.1943,1.2275,1.2607,1.2939,1.327,1.3602,1.3934,1.4266,1.4597,1.4929,1.5261,1.5593,1.5925,1.6256,1.6588,1.692,1.7252,1.7583,1.7915,1.8247,1.8579,1.891,1.9242,1.9574,1.9906,2.0237,2.0569,2.0901,2.1233,2.1564,2.1896,2.2228,2.256,2.2892,2.3223,2.3555,2.3887,2.4219,2.455,2.4882,2.5214,2.5546,2.5877,2.6209,2.6541,2.6873,2.7204,2.7536,2.7868,2.82,2.8531,2.8863,2.9195,2.9527,2.9858,3.019,3.0522,3.0854,3.1186,3.1517,3.1849,3.2181,3.2513,3.2844,3.3176,3.3508,3.384,3.4171,3.4503,3.4835,3.5167,3.5498,3.583,3.6162,3.6494,3.6825,3.7157,3.7489,3.7821,3.8153,3.8484,3.8816,3.9148,3.948,3.9811,4.0143,4.0475,4.0807,4.1138,4.147,4.1802,4.2134,4.2465,4.2797,4.3129,4.3461,4.3792,4.4124,4.4456,4.4788,4.5119,4.5451,4.5783,4.6115,4.6447,4.6778,4.711,4.7442,4.7774,4.8105,4.8437,4.8769,4.9101,4.9432,4.9764,5.0096,5.0428,5.0759,5.1091,5.1423,5.1755,5.2086,5.2418,5.275],"f":[3.804,4.322,4.366,3.889,3.955,5.583,7.114,6.053,4.728,7.951,10.692,14.152,19.857,37.867,64.583,99.396,132.497,161.703,177.181,229.953,305.655,359.28,395.196,448.287,510.045,556.279,596.779,624.853,646.736,680.949,672.624,698.214,745.658,766.352,798.175,822.195,853.495,871.436,885.875,903.216,932.049,983.532,1002.726,1021.091,1028.469,1055.092,1067.654,1060.779,1065.926,1054.27,1029.173,999.425,967.621,935.733,912.827,869.363,852.797,812.621,756.95,799.714,858.406,692.94,590.324,529.69,488.74,472.214,439.948,409.219,395.84,372.548,326.472,290.12,262.493,247.159,215.163,194.066,177.364,155.402,135.542,112.668,92.737,80.633,72.482,67.988,63.779,60.658,58.882,56.332,54.769,52.161,51.226,49.764,47.339,46.459,44.073,43.487,41.426,39.23,37.894,36.117,35.273,34.542,33.258,31.79,32.028,30.826,29.842,30.219,28.395,24.714,23.075,23.655,22.312,22.549,21.657,21.84,19.402,20.328,18.141,18.534,15.797,17.55,15.853,16.853,12.775,15.062,8.446,8.052,9.372,6.291,9.648,9.902,7.31,7.49,9.01,8.982,8.087,8.184,7.178,7.85,6.605,7.58,5.693,5.827,6.046,6.013,6.157,5.87,6.012,5.275,6.027,5.481,6.011,5.884,5.802,5.8,5.617,5.933,5.602,0.0],"cum":[0.0,0.134892,0.279112,0.415733,0.545943,0.704274,0.915044,1.132958,1.311923,1.522394,1.831868,2.243036,2.807585,3.765804,5.466474,8.180326,12.02975,16.91347,22.538944,29.277012,38.168105,49.206026,61.730327,75.732145,91.59254,109.293518,128.434281,148.713372,169.75817,191.797741,214.267053,237.022964,260.919045,286.018411,311.98956,338.887702,366.620371,395.254226,424.425588,454.124499,484.498135,516.296779,549.268662,582.864024,616.784242,651.371355,686.608938,721.940926,757.244229,792.333473,826.918627,860.593354,893.246317,924.746826,955.432922,985.017276,1013.605132,1041.1678,1067.222678,1093.063301,1120.588093,1146.262869,1167.565052,1186.157284,1203.063222,1218.967011,1234.1089,1248.205072,1261.569051,1274.324292,1285.893073,1296.1285,1305.301876,1313.762099,1321.413529,1328.20673,1334.372468,1339.896384,1344.711507,1348.831793,1352.241516,1355.119458,1357.653511,1359.985313,1362.172645,1364.238299,1366.216686,1368.129239,1369.973515,1371.748553,1373.459608,1375.136042,1376.747952,1378.304999,1379.80783,1381.256948,1382.666504,1384.005393,1385.285652,1386.510534,1387.695608,1388.854537,1389.980017,1391.056561,1392.11594,1393.159316,1394.166405,1395.160415,1396.133407,1397.015017,1397.808314,1398.581696,1399.344748,1400.08944,1400.82326,1401.54531,1402.227865,1402.887383,1403.525969,1404.134774,1404.702952,1405.256512,1405.811002,1406.353921,1406.844265,1407.306359,1407.696592,1407.970458,1408.258826,1408.518831,1408.783419,1409.107949,1409.392807,1409.638487,1409.912387,1410.211055,1410.493547,1410.763645,1411.018654,1411.268119,1411.508072,1411.742834,1411.963166,1412.154398,1412.35149,1412.551066,1412.753088,1412.952736,1413.149977,1413.336777,1413.52439,1413.715423,1413.90619,1414.103053,1414.29704,1414.489634,1414.679156,1414.870308,1415.061789,1415.154782],"propellant_mass":1.40869,"total_impulse":1415.154782,"burn_time":5.275},"aero":{"backend":"lookup","table":{"m":[0.01,0.0423,0.0747,0.107,0.1394,0.1717,0.204,0.2364,0.2687,0.3011,0.3334,0.3657,0.3981,0.4304,0.4628,0.4951,0.5274,0.5598,0.5921,0.6245,0.6568,0.6891,0.7215,0.7538,0.7862,0.8185,0.8509,0.8832,0.9155,0.9479,0.9802,1.0126,1.0449,1.0772,1.1096,1.1419,1.1743,1.2066,1.2389,1.2713,1.3036,1.336,1.3683,1.4006,1.433,1.4653,1.4977,1.53],"off":[0.949,1.078,1.0736,1.0656,1.0591,1.0538,1.0506,1.0484,1.048,1.05,1.0523,1.0561,1.0608,1.0671,1.0748,1.0835,1.0942,1.1079,1.1241,1.1441,1.1674,1.1943,1.2009,1.1952,1.1888,1.2323,1.3131,1.394,1.4616,1.5382,1.5964,1.6556,1.7138,1.7274,1.7369,1.7253,1.6952,1.6667,1.6399,1.6141,1.5915,1.5688,1.548,1.5286,1.5095,1.4918,1.4752,1.459],"on":[1.047,1.0742,1.0701,1.0619,1.0551,1.0507,1.047,1.045,1.045,1.0461,1.0493,1.0526,1.0576,1.0641,1.0716,1.0805,1.091,1.1049,1.1211,1.1407,1.1638,1.1903,1.1967,1.1902,1.1838,1.2273,1.308,1.388,1.456,1.5314,1.5894,1.6466,1.7048,1.7182,1.7278,1.7163,1.6862,1.6577,1.6309,1.6051,1.5821,1.5598,1.539,1.5187,1.5002,1.4828,1.4662,1.45]},"d_ref":0.0809,"A_ref":0.00514,"cd_scale":1.0,"fixed":[[2.0,0.127684]],"fins":[[3,0.058,0.018,0.077,0.04,0.04045,2.066868]]},"env":{"elevation":668.0,"dT":0.0,"sounding":null},"wind":{"model":"none","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":5.606,"elevation":84.7,"azimuth":53.0},"recovery":[{"name":"drogue","cds":0.4537,"trigger":"apogee","lag":1.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"andromeda","name":"Andromeda","team":"Aristotle Space and Aeronautics Team","country":"Greece","year":2022,"motor":"Cesaroni Pro98 M2020","measured":3415.0,"rocketpy":3614.95,"openrocket":null,"model_apogee":3615.405448,"notes":[],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/andromeda_flight_sim.html","rocket":{"name":"Andromeda (2022)","length":2.4996,"reference_diameter":0.1507,"components":[{"type":"nose","shape":"parabolic","length":0.3,"diameter":0.1507},{"type":"body","position":0.3,"length":2.1996,"diameter":0.1507},{"type":"fins","count":3,"position":2.145,"root_chord":0.23,"tip_chord":0.11,"span":0.185,"sweep":0.12,"body_diameter":0.1507}]},"model":{"mass":{"m_dry":20.9767,"s1":23.070175,"j":36.621578,"Ia_dry":0.12377,"xp":1.93821,"kp_a2":0.000656,"kp_t2":0.066782,"nozzle":2.4996},"motor":{"t":[0.0,0.0236,0.0473,0.0709,0.0946,0.1182,0.1419,0.1655,0.1892,0.2128,0.2365,0.2601,0.2838,0.3074,0.3311,0.3547,0.3784,0.402,0.4257,0.4493,0.473,0.4966,0.5203,0.5439,0.5675,0.5912,0.6148,0.6385,0.6621,0.6858,0.7094,0.7331,0.7567,0.7804,0.804,0.8277,0.8513,0.875,0.8986,0.9223,0.9459,0.9696,0.9932,1.0169,1.0405,1.0642,1.0878,1.1114,1.1351,1.1587,1.1824,1.206,1.2297,1.2533,1.277,1.3006,1.3243,1.3479,1.3716,1.3952,1.4189,1.4425,1.4662,1.4898,1.5135,1.5371,1.5608,1.5844,1.6081,1.6317,1.6553,1.679,1.7026,1.7263,1.7499,1.7736,1.7972,1.8209,1.8445,1.8682,1.8918,1.9155,1.9391,1.9628,1.9864,2.0101,2.0337,2.0574,2.081,2.1047,2.1283,2.1519,2.1756,2.1992,2.2229,2.2465,2.2702,2.2938,2.3175,2.3411,2.3648,2.3884,2.4121,2.4357,2.4594,2.483,2.5067,2.5303,2.554,2.5776,2.6013,2.6249,2.6486,2.6722,2.6958,2.7195,2.7431,2.7668,2.7904,2.8141,2.8377,2.8614,2.885,2.9087,2.9323,2.956,2.9796,3.0033,3.0269,3.0506,3.0742,3.0979,3.1215,3.1452,3.1688,3.1925,3.2161,3.2397,3.2634,3.287,3.3107,3.3343,3.358,3.3816,3.4053,3.4289,3.4526,3.4762,3.4999,3.5235,3.5472,3.5708,3.5945,3.6181,3.6418,3.6654,3.6891,3.7127,3.7364,3.76],"f":[1.829,474.765,1236.245,1812.514,2039.517,2286.727,2404.637,2486.283,2582.593,2721.54,2777.256,2805.478,2897.903,2914.79,3080.866,2980.551,3017.949,3029.418,3048.89,3062.205,3094.295,3107.191,3115.946,3108.894,3093.944,3120.92,3118.031,3127.003,3171.792,3181.158,3180.57,3191.004,3255.921,3192.235,3269.684,3254.643,3248.977,3231.224,3237.404,3221.058,3273.806,3260.875,3254.714,3259.705,3244.75,3268.938,3255.736,3269.247,3273.97,3221.216,3262.955,3241.765,3227.312,3201.447,3215.849,3193.295,3209.137,3214.932,3181.309,3214.553,3165.394,3173.693,3190.834,3168.589,3136.237,3159.297,3103.755,3117.786,3116.414,3091.141,3052.728,3097.633,3086.203,3049.425,3044.18,3019.479,3067.025,3058.282,3020.677,3015.335,3009.54,3016.261,2956.146,3012.524,2958.736,2957.305,2980.182,2986.338,2930.341,2935.763,2909.93,2855.916,2888.517,2875.546,2839.639,2822.218,2845.864,2817.425,2830.068,2775.22,2741.302,2727.031,2728.289,2750.956,2719.335,2746.11,2678.443,2688.713,2675.82,2675.579,2668.429,2628.46,2650.441,2637.412,2611.845,2618.42,2570.471,2596.495,2602.584,2519.129,2535.499,2536.542,2484.459,2446.526,2427.981,2380.855,2420.199,2379.264,2385.165,2311.5,2285.706,2274.101,2263.273,2350.664,2169.495,2137.432,2193.902,2111.461,2085.116,1996.805,1959.605,1915.236,1851.321,1766.226,1670.57,1530.733,1556.929,1440.281,1327.529,1204.119,1074.717,939.434,850.645,723.802,593.161,493.879,365.258,298.663,194.78,0.0],"cum":[0.0,5.623809,25.899278,61.874634,107.521201,158.57088,214.163544,271.8764,331.94258,394.53135,459.692082,525.568344,593.153408,661.743186,732.791709,804.31643,875.398655,946.757586,1018.785535,1090.896456,1163.850981,1237.028516,1310.77269,1384.225802,1457.41929,1531.065429,1604.68505,1678.688703,1753.014484,1828.296942,1903.365332,1978.868484,2054.942199,2131.352848,2207.603492,2284.916767,2361.659483,2438.449865,2514.779675,2591.31245,2667.951845,2745.387815,2822.271765,2899.46763,2976.220199,3053.407402,3130.398555,3207.393355,3284.930476,3361.573671,3438.411097,3515.166793,3591.825356,3667.684712,3743.729669,3819.357569,3895.226388,3971.030402,4046.825858,4122.297029,4197.899401,4272.700628,4348.120273,4423.161464,4497.873652,4572.160954,4646.37812,4719.792304,4793.667574,4866.916723,4939.414377,5012.296155,5085.26542,5157.972611,5229.87715,5301.731509,5373.552257,5446.137145,5517.868861,5589.395603,5660.489128,5731.89487,5802.369272,5873.098012,5943.55888,6013.663966,6083.726312,6154.429574,6224.246387,6293.759719,6362.738896,6430.775879,6498.84741,6566.863354,6634.588296,6701.398209,6768.56498,6835.39179,6902.314582,6968.456981,7033.827767,7098.354096,7162.999638,7227.654729,7292.477677,7356.969928,7421.250881,7484.583322,7548.153038,7611.299546,7674.626041,7737.129331,7799.684308,7862.080974,7924.022206,7986.000847,8047.22976,8108.458307,8169.80744,8230.499739,8290.144349,8350.248035,8409.495847,8467.928019,8525.447202,8582.431908,8639.084345,8695.957982,8752.178244,8807.833724,8862.080755,8916.114468,8969.655481,9024.330635,9077.668511,9128.705596,9179.815337,9230.618621,9280.348058,9328.514726,9375.398184,9421.121308,9465.755009,9508.442063,9549.168096,9586.943471,9623.532266,9658.899344,9691.697892,9721.571339,9748.575545,9772.342527,9793.554963,9812.133438,9827.739449,9840.566521,9850.747295,9858.581563,9864.428862,9866.727266],"propellant_mass":4.3463,"total_impulse":9866.727266,"burn_time":3.76},"aero":{"backend":"lookup","table":{"m":[0.0061,0.0241,0.0421,0.0601,0.0781,0.0961,0.1141,0.1321,0.1501,0.1681,0.1861,0.2041,0.2221,0.2401,0.2581,0.2761,0.2941,0.3121,0.3301,0.3481,0.3661,0.3841,0.4021,0.4201,0.4381,0.4561,0.4741,0.4921,0.5101,0.5281,0.5461,0.5641,0.5821,0.6001,0.6181,0.6361,0.6541,0.6721,0.6901,0.7081,0.7261,0.744,0.762,0.78,0.798,0.816,0.834,0.852],"off":[0.0001,0.5956,0.5719,0.4617,0.4523,0.4525,0.444,0.4512,0.4464,0.4468,0.4471,0.4482,0.4493,0.4505,0.4518,0.4532,0.4548,0.4564,0.4581,0.46,0.4619,0.4639,0.4661,0.4685,0.4708,0.4733,0.476,0.4788,0.4817,0.4847,0.4879,0.4913,0.4948,0.4985,0.5024,0.5065,0.5107,0.5152,0.5199,0.5249,0.5303,0.5359,0.542,0.5485,0.5555,0.5631,0.5716,0.581],"on":[0.0001,0.5956,0.5719,0.4617,0.4523,0.4525,0.444,0.4512,0.4464,0.4468,0.4471,0.4482,0.4493,0.4505,0.4518,0.4532,0.4548,0.4564,0.4581,0.46,0.4619,0.4639,0.4661,0.4685,0.4708,0.4733,0.476,0.4788,0.4817,0.4847,0.4879,0.4913,0.4948,0.4985,0.5024,0.5065,0.5107,0.5152,0.5199,0.5249,0.5303,0.5359,0.542,0.5485,0.5555,0.5631,0.5716,0.581]},"d_ref":0.1507,"A_ref":0.017837,"cd_scale":1.0,"fixed":[[2.0,0.15]],"fins":[[3,0.23,0.11,0.185,0.12,0.07535,2.242206]]},"env":{"elevation":160.0,"dT":0.0,"sounding":{"h":[181.9,403.4,629.3,859.5,1094.5,1335.1,1582.0,1834.9,2094.1,2359.7,2632.1,3199.6,3801.6,4445.0,5133.8,5876.9,6684.6,7569.0,8545.2,9631.2,10858.0,11541.9,12288.3,13111.5,14042.5,15144.6,16483.3,18642.4],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[298.97,296.85,294.72,292.44,291.16,290.46,289.21,287.73,286.03,284.14,282.2,278.69,275.78,272.4,268.09,264.39,259.3,253.54,245.7,235.61,224.34,219.44,213.43,208.42,205.14,206.3,204.56,208.71],"u":[1.23,1.25,1.17,1.12,1.02,-0.19,-1.12,-1.3,-1.41,-1.61,-1.43,0.51,0.95,-1.72,0.94,3.18,4.78,5.19,4.3,2.75,-1.29,-2.46,-4.81,1.44,3.45,4.7,4.74,2.09],"v":[-0.77,-0.78,-0.68,-0.72,-0.2,-0.33,-1.14,-2.28,-3.11,-3.7,-3.84,-2.33,-0.57,1.5,0.35,-2.05,-1.55,-0.3,-3.58,-2.73,4.22,6.56,9.78,5.39,1.6,0.37,1.69,-0.63]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":11.1002,"elevation":84.0,"azimuth":133.0},"recovery":[{"name":"drogue","cds":0.84666,"trigger":"apogee","lag":0.0,"inflation_time":0.5},{"name":"main","cds":8.36292,"trigger":500.0,"lag":0.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"astra","name":"Astra","team":"Faraday Rocketry UPV","country":"Spain","year":2022,"motor":"Cesaroni L1350","measured":3250.0,"rocketpy":3043.07,"openrocket":null,"model_apogee":3042.224648,"notes":["No recovery system was published, so the simulated descent is ballistic; only the ascent is comparable."],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/astra_flight_sim.html","rocket":{"name":"Astra (2022)","length":1.808,"reference_diameter":0.094,"components":[{"type":"nose","shape":"parabolic","length":0.27,"diameter":0.094},{"type":"body","position":0.27,"length":1.538,"diameter":0.094},{"type":"fins","count":4,"position":1.608,"root_chord":0.2,"tip_chord":0.118,"span":0.117,"sweep":0.082,"body_diameter":0.094}]},"model":{"mass":{"m_dry":10.6462,"s1":11.984427,"j":20.18947,"Ia_dry":0.040824,"xp":1.56378,"kp_a2":0.000656,"kp_t2":0.020011,"nozzle":1.80678},"motor":{"t":[0.0,0.016,0.034,0.049,0.081,0.21,0.453,0.809,1.07,1.28,2.661,2.843,2.932,3.037,3.163,3.284],"f":[0.0,1421.724,1345.218,1502.479,1415.348,1432.349,1432.349,1462.102,1534.357,1540.732,1283.589,1277.214,1115.702,488.784,82.881,0.0],"cum":[0.0,11.373792,36.27627,57.633998,104.31923,287.995686,636.056493,1151.268771,1542.306671,1865.191016,3815.384666,4048.417739,4154.902501,4239.138016,4275.152911,4280.167212],"propellant_mass":2.0238,"total_impulse":4280.167212,"burn_time":3.284},"aero":{"backend":"lookup","table":{"m":[0.0094,0.0282,0.047,0.0658,0.0845,0.1033,0.1221,0.1409,0.1597,0.1785,0.1972,0.216,0.2348,0.2536,0.2724,0.2912,0.31,0.3287,0.3475,0.3663,0.3851,0.4039,0.4227,0.4414,0.4602,0.479,0.4978,0.5166,0.5354,0.5542,0.5729,0.5917,0.6105,0.6293,0.6481,0.6669,0.6856,0.7044,0.7232,0.742,0.7608,0.7796,0.7983,0.8171,0.8359,0.8547,0.8735,0.8923],"off":[0.754,0.6249,0.5782,0.578,0.5785,0.5791,0.5799,0.5808,0.5818,0.583,0.5842,0.5857,0.5873,0.589,0.5908,0.5929,0.595,0.5974,0.5999,0.6025,0.6054,0.6084,0.6116,0.615,0.6187,0.6225,0.6266,0.631,0.6356,0.6405,0.6457,0.6513,0.6572,0.6635,0.6703,0.6776,0.6854,0.6939,0.7031,0.7132,0.7242,0.7364,0.75,0.7654,0.783,0.8034,0.8276,0.8572],"on":[0.754,0.6249,0.5782,0.578,0.5785,0.5791,0.5799,0.5808,0.5818,0.583,0.5842,0.5857,0.5873,0.589,0.5908,0.5929,0.595,0.5974,0.5999,0.6025,0.6054,0.6084,0.6116,0.615,0.6187,0.6225,0.6266,0.631,0.6356,0.6405,0.6457,0.6513,0.6572,0.6635,0.6703,0.6776,0.6854,0.6939,0.7031,0.7132,0.7242,0.7364,0.75,0.7654,0.783,0.8034,0.8276,0.8572]},"d_ref":0.094,"A_ref":0.00694,"cd_scale":1.0,"fixed":[[2.0,0.135]],"fins":[[4,0.2,0.118,0.117,0.082,0.047,1.686107]]},"env":{"elevation":160.0,"dT":0.0,"sounding":{"h":[196.6,418.2,644.2,874.5,1109.4,1349.4,1594.6,1845.7,2103.1,2367.5,2639.4,3207.0,3810.2,4454.8,5145.2,5887.0,6690.6,7571.7,8543.6,9623.6,10848.7,11533.0,12275.1,13089.8,14024.4,15131.3,16484.9,18644.7],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[298.98,296.77,294.52,292.14,290.68,288.6,287.0,285.67,284.42,283.32,282.0,278.85,275.84,272.66,268.11,262.95,258.05,252.45,244.31,234.57,224.65,218.9,211.87,205.85,208.09,207.7,205.74,208.0],"u":[2.34,2.58,2.56,2.22,2.39,2.69,2.12,0.38,-1.31,-2.4,-2.95,-2.2,-1.54,-1.39,-2.09,-1.04,-0.78,-4.0,-5.34,-5.5,-6.25,-5.65,-6.99,-9.76,-1.02,6.76,4.36,2.2],"v":[-2.29,-2.6,-2.65,-2.45,-2.07,-1.8,-1.67,-2.08,-3.28,-5.17,-7.04,-8.63,-7.77,-7.9,-11.03,-12.12,-10.64,-13.08,-12.77,-16.41,-25.28,-27.81,-28.37,-23.89,-15.33,-13.76,-3.85,0.58]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":11.5177,"elevation":84.0,"azimuth":133.0},"recovery":[],"jet_damping":true,"inertia_rate":true}},{"key":"erebus","name":"Erebus-11","team":"BME Suborbitals","country":"Hungary","year":2022,"motor":"Cesaroni Pro54 K-class","measured":3020.0,"rocketpy":2750.9,"openrocket":null,"model_apogee":2750.628191,"notes":["No recovery system was published, so the simulated descent is ballistic; only the ascent is comparable."],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/erebus_flight_sim.html","rocket":{"name":"Erebus-11 (2022)","length":2.172429,"reference_diameter":0.0915,"components":[{"type":"nose","shape":"parabolic","length":0.391113,"diameter":0.0915},{"type":"body","position":0.391113,"length":1.7022,"diameter":0.0915},{"type":"transition","position":2.09331,"length":0.079119,"fore_diameter":0.0915,"aft_diameter":0.0715},{"type":"fins","count":4,"position":1.98831,"root_chord":0.12,"tip_chord":0.05,"span":0.08,"sweep":0.07,"body_diameter":0.0915}]},"model":{"mass":{"m_dry":5.82,"s1":6.938022,"j":10.841816,"Ia_dry":0.005623,"xp":1.87243,"kp_a2":0.00034,"kp_t2":0.027435,"nozzle":2.17243},"motor":{"t":[0.0,0.01,0.02,0.03,0.04,0.05,0.06,0.07,0.08,0.09,0.1,0.11,0.12,0.13,0.14,0.15,0.16,0.17,0.18,0.19,0.2,0.21,0.22,0.23,0.24,0.25,0.26,0.27,0.28,0.29,0.3,0.31,0.32,0.33,0.34,0.35,0.36,0.37,0.38,0.39,0.4,0.41,0.42,0.43,0.44,0.45,0.46,0.475,0.498,0.531,0.581,0.631,0.681,0.731,0.781,0.831,0.881,0.931,0.981,1.031,1.081,1.131,1.181,1.231,1.281,1.331,1.381,1.431,1.481,1.531,1.581,1.631,1.681,1.731,1.781,1.825,1.872,1.922,1.972,2.022,2.067,2.116,2.166,2.216,2.26,2.31,2.36,2.41,2.457,2.507,2.557,2.607,2.657,2.707,2.757,2.807,2.857,2.907,2.957,3.007,3.057,3.107,3.157,3.207,3.257,3.307,3.357,3.407,3.457,3.507,3.557,3.607,3.657,3.658],"f":[77.064,231.19,385.32,539.45,693.58,847.71,1001.8,1076.6,1072.1,1067.6,1063.1,1058.5,1054.0,1049.5,1044.9,1040.4,1035.9,1031.4,1026.8,1022.3,1017.8,1013.3,1008.7,1005.3,1003.0,1000.6,998.29,995.96,993.62,991.29,988.95,986.62,984.28,981.94,979.61,977.27,974.94,972.6,970.26,967.93,965.89,964.16,962.43,960.7,958.97,957.24,955.08,951.83,946.96,939.71,931.06,922.4,913.75,905.09,896.79,889.81,882.96,876.11,869.26,862.41,855.56,848.71,842.02,835.89,829.82,823.75,817.68,811.6,805.53,799.51,793.48,787.43,781.38,775.32,769.6,764.08,758.22,752.17,746.1,739.9,733.57,726.93,720.23,713.96,707.68,700.98,694.27,687.3,680.08,668.41,602.21,519.25,445.82,422.54,406.66,398.6,395.32,392.04,388.76,369.41,329.33,289.18,249.15,218.13,192.6,167.07,141.54,116.05,93.423,72.55,51.645,28.53,5.431,0.0],"cum":[0.0,1.54127,4.62382,9.24767,15.41282,23.11927,32.36682,42.75882,53.50232,64.20082,74.85432,85.46232,96.02482,106.54232,117.01432,127.44082,137.82232,148.15882,158.44982,168.69532,178.89582,189.05132,199.16132,209.23132,219.27282,229.29082,239.28527,249.25652,259.20442,269.12897,279.03017,288.90802,298.76252,308.59362,318.40137,328.18577,337.94682,347.68452,357.39882,367.08977,376.75887,386.40912,396.04207,405.65772,415.25607,424.83712,434.39872,448.700545,470.53663,501.666685,548.435935,594.772435,640.676185,686.147185,731.194185,775.859185,820.178435,864.155185,907.789435,951.081185,994.030435,1036.637185,1078.905435,1120.853185,1162.495935,1203.835185,1244.870935,1285.602935,1326.031185,1366.157185,1405.981935,1445.504685,1484.724935,1523.642435,1562.265435,1596.006395,1631.780445,1669.540195,1706.996945,1744.146945,1777.30002,1813.08227,1849.26127,1885.11602,1916.3921,1951.6086,1986.48985,2021.0291,2053.16253,2086.87478,2118.64028,2146.67678,2170.80353,2192.51253,2213.24253,2233.37403,2253.22203,2272.90603,2292.42603,2311.38028,2328.84878,2344.31153,2357.76978,2369.45178,2379.72003,2388.71178,2396.42703,2402.86678,2408.103605,2412.25293,2415.357805,2417.36218,2418.211205,2418.21392],"propellant_mass":1.1757,"total_impulse":2418.21392,"burn_time":3.658},"aero":{"backend":"lookup","table":{"m":[0.011,0.0295,0.0479,0.0664,0.0849,0.1033,0.1218,0.1403,0.1587,0.1772,0.1957,0.2141,0.2326,0.2511,0.2696,0.288,0.3065,0.325,0.3434,0.3619,0.3804,0.3988,0.4173,0.4358,0.4542,0.4727,0.4912,0.5096,0.5281,0.5466,0.565,0.5835,0.602,0.6204,0.6389,0.6574,0.6759,0.6943,0.7128,0.7313,0.7497,0.7682,0.7867,0.8051,0.8236,0.8421,0.8605,0.879],"off":[0.0525,0.6635,0.6332,0.5929,0.5711,0.5552,0.5435,0.5359,0.5301,0.526,0.511,0.511,0.512,0.512,0.513,0.513,0.514,0.515,0.516,0.5169,0.517,0.518,0.5196,0.5204,0.521,0.5229,0.524,0.525,0.526,0.5273,0.529,0.53,0.531,0.533,0.534,0.536,0.538,0.539,0.5409,0.5427,0.5444,0.546,0.5482,0.55,0.552,0.554,0.556,0.558],"on":[0.0525,0.6635,0.6332,0.5929,0.5711,0.5552,0.5435,0.5359,0.5301,0.526,0.511,0.511,0.512,0.512,0.513,0.513,0.514,0.515,0.516,0.5169,0.517,0.518,0.5196,0.5204,0.521,0.5229,0.524,0.525,0.526,0.5273,0.529,0.53,0.531,0.533,0.534,0.536,0.538,0.539,0.5409,0.5427,0.5444,0.546,0.5482,0.55,0.552,0.554,0.556,0.558]},"d_ref":0.0915,"A_ref":0.006576,"cd_scale":1.0,"fixed":[[2.0,0.195556],[-0.778763,2.131252]],"fins":[[4,0.12,0.05,0.08,0.07,0.04575,2.040957]]},"env":{"elevation":160.0,"dT":0.0,"sounding":{"h":[122.2,341.7,566.0,794.7,1027.8,1266.0,1511.2,1762.6,2020.3,2284.5,2555.6,3120.9,3720.0,4357.7,5039.9,5774.1,6571.7,7443.6,8406.0,9477.9,10697.2,11378.7,12122.6,12949.8,13893.1,15010.7,16364.2,18540.2],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[296.11,294.38,292.26,290.02,287.93,287.51,287.63,286.04,284.38,282.61,281.02,277.86,273.94,270.05,265.16,260.57,255.86,249.51,242.43,232.85,223.75,218.31,213.57,209.84,209.08,208.85,206.75,209.8],"u":[3.21,4.1,4.23,4.26,4.33,5.97,7.76,7.09,6.5,6.0,6.84,8.42,10.75,12.54,12.28,14.71,16.45,15.56,14.74,13.42,15.74,16.0,13.24,13.24,18.99,18.35,12.63,12.06],"v":[-0.49,-0.6,-0.53,-0.32,0.27,4.13,5.84,5.04,4.88,4.59,3.89,4.05,4.25,5.24,3.79,1.94,1.19,0.61,0.64,1.7,2.96,3.26,5.33,5.83,12.22,12.95,14.0,5.4]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":11.519671,"elevation":84.0,"azimuth":133.0},"recovery":[],"jet_damping":true,"inertia_rate":true}},{"key":"cavour","name":"Cavour","team":"PoliTo Rocket Team","country":"Italy","year":2023,"motor":"Cesaroni L995","measured":2789.0,"rocketpy":2818.9,"openrocket":null,"model_apogee":2822.617979,"notes":["No recovery system was published, so the simulated descent is ballistic; only the ascent is comparable."],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/cavour_flight_sim.html","rocket":{"name":"Cavour (2023)","length":2.7224,"reference_diameter":0.104,"components":[{"type":"nose","shape":"parabolic","length":0.52,"diameter":0.104},{"type":"body","position":0.52,"length":2.2024,"diameter":0.104},{"type":"fins","count":4,"position":2.512,"root_chord":0.2,"tip_chord":0.07,"span":0.1,"sweep":0.13,"body_diameter":0.104}]},"model":{"mass":{"m_dry":8.219,"s1":12.517537,"j":23.513209,"Ia_dry":0.014634,"xp":2.52274,"kp_a2":0.000492,"kp_t2":0.013534,"nozzle":2.7224},"motor":{"t":[0.0,0.02,0.05,0.09,0.14,0.25,0.9,1.2,1.4,2.4,3.1,3.32,3.6,3.8],"f":[0.0,50.0,200.0,1110.0,1250.0,1211.0,1220.0,1280.0,1245.0,940.0,745.0,740.0,110.0,0.0],"cum":[0.0,0.5,4.25,30.45,89.45,224.805,1014.88,1389.88,1642.38,2734.88,3324.63,3487.98,3606.98,3617.98],"propellant_mass":1.91301,"total_impulse":3617.98,"burn_time":3.8},"aero":{"backend":"lookup","table":{"m":[0.011,0.0498,0.082,0.0993,0.1166,0.1339,0.1512,0.1685,0.1858,0.205,0.2244,0.2439,0.2633,0.2827,0.3021,0.3215,0.3409,0.3588,0.3761,0.3934,0.4107,0.428,0.4453,0.4626,0.4799,0.4971,0.5155,0.5349,0.5543,0.5737,0.5931,0.6125,0.6319,0.6513,0.6701,0.6874,0.7047,0.722,0.7393,0.7566,0.7739,0.7912,0.8085,0.826,0.8454,0.8648,0.8842,0.923],"off":[0.571,0.571,0.571,0.562,0.555,0.549,0.544,0.541,0.542,0.5431,0.5442,0.5454,0.5465,0.5476,0.5494,0.5508,0.552,0.554,0.556,0.557,0.559,0.561,0.563,0.5643,0.567,0.569,0.5711,0.5735,0.5764,0.5789,0.5816,0.5845,0.5876,0.5908,0.594,0.5969,0.6001,0.603,0.6061,0.6097,0.6124,0.6158,0.6192,0.6234,0.6273,0.6314,0.6357,0.638],"on":[0.7078,0.5832,0.5587,0.5505,0.544,0.5403,0.5408,0.5411,0.5422,0.5434,0.5445,0.5456,0.5468,0.5479,0.5491,0.5511,0.5525,0.5542,0.5557,0.5575,0.559,0.5606,0.5623,0.5643,0.5664,0.5689,0.5712,0.5736,0.576,0.5791,0.582,0.5846,0.5875,0.5909,0.5936,0.5972,0.6003,0.6031,0.6061,0.6092,0.6124,0.6158,0.6193,0.623,0.6273,0.6315,0.6362,0.643]},"d_ref":0.104,"A_ref":0.008495,"cd_scale":1.0,"fixed":[[2.0,0.26]],"fins":[[4,0.2,0.07,0.1,0.13,0.052,2.602926]]},"env":{"elevation":150.0,"dT":0.0,"sounding":{"h":[167.2,386.8,610.7,840.4,1075.2,1316.5,1563.7,1816.6,2074.6,2337.7,2608.0,3168.9,3763.1,4398.7,5082.1,5819.1,6619.2,7496.1,8463.6,9549.2,10780.4,11467.4,12215.3,13042.2,13982.2,15098.2,16465.7,18664.5],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[296.04,294.06,292.33,292.09,291.83,291.31,289.54,286.89,283.84,281.4,279.31,274.5,271.81,269.08,265.84,261.6,256.9,250.96,244.39,236.0,225.65,220.0,213.95,209.76,208.23,209.26,209.55,211.64],"u":[-0.49,-0.22,1.85,6.02,9.03,10.1,10.05,10.31,10.68,11.46,12.72,14.43,16.13,12.2,9.43,11.32,14.22,16.52,20.28,20.08,21.83,21.23,18.73,18.36,18.06,13.85,7.04,7.63],"v":[2.95,4.0,5.03,6.88,8.89,9.63,9.34,8.5,7.6,6.9,6.42,5.46,3.45,5.93,7.82,7.85,6.47,6.16,5.52,3.66,3.6,4.32,7.45,7.39,4.81,1.66,2.34,4.07]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":11.9946,"elevation":84.0,"azimuth":133.0},"recovery":[],"jet_damping":true,"inertia_rate":true}},{"key":"genesis","name":"Genesis","team":"Faraday Rocketry UPV","country":"Spain","year":2023,"motor":"Cesaroni L995","measured":2916.0,"rocketpy":3076.45,"openrocket":null,"model_apogee":3047.456296,"notes":[],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/genesis_flight_sim.html","rocket":{"name":"Genesis (2023)","length":2.372,"reference_diameter":0.094,"components":[{"type":"nose","shape":"parabolic","length":0.27,"diameter":0.094},{"type":"body","position":0.27,"length":2.102,"diameter":0.094},{"type":"fins","count":4,"position":2.122,"root_chord":0.2,"tip_chord":0.11,"span":0.105,"sweep":0.09,"body_diameter":0.094}]},"model":{"mass":{"m_dry":9.214,"s1":13.609078,"j":27.605208,"Ia_dry":0.042241,"xp":2.129,"kp_a2":0.000508,"kp_t2":0.011662,"nozzle":2.372},"motor":{"t":[0.0,0.02,0.05,0.09,0.14,0.25,0.9,1.2,1.4,2.4,3.1,3.32,3.6,3.8],"f":[0.0,50.0,200.0,1110.0,1250.0,1211.0,1220.0,1280.0,1245.0,940.0,745.0,740.0,110.0,0.0],"cum":[0.0,0.5,4.25,30.45,89.45,224.805,1014.88,1389.88,1642.38,2734.88,3324.63,3487.98,3606.98,3617.98],"propellant_mass":1.77355,"total_impulse":3617.98,"burn_time":3.8},"aero":{"backend":"lookup","table":{"m":[0.0,1.0],"off":[0.55,0.55],"on":[0.55,0.55]},"d_ref":0.094,"A_ref":0.00694,"cd_scale":1.0,"fixed":[[2.0,0.135]],"fins":[[4,0.2,0.11,0.105,0.09,0.047,2.202484]]},"env":{"elevation":160.0,"dT":0.0,"sounding":{"h":[157.0,381.0,610.0,842.6,1080.3,1322.3,1570.2,1823.1,2082.6,2349.2,2622.5,3190.6,3793.6,4437.1,5124.9,5864.8,6664.1,7540.3,8507.0,9587.6,10819.6,11509.5,12260.3,13087.2,14019.8,15123.6,16477.3,18666.6],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[302.92,300.83,298.39,296.15,293.86,291.62,289.67,288.23,286.72,284.93,282.79,278.55,275.52,271.95,267.37,261.86,256.47,250.91,243.57,235.39,226.26,220.98,214.91,208.55,206.13,206.72,208.35,210.57],"u":[0.62,0.68,0.67,0.72,0.8,1.02,1.63,2.25,2.21,2.09,1.59,0.86,2.85,3.85,5.42,6.99,7.87,6.05,4.18,6.91,1.63,1.56,0.35,0.83,5.6,3.55,4.27,3.62],"v":[2.9,3.76,4.07,4.27,4.46,4.65,4.63,4.04,3.18,2.62,2.54,3.6,4.89,6.03,4.87,4.78,2.34,1.49,0.8,-3.18,-5.98,-8.75,-10.65,-9.79,-1.73,1.15,1.66,4.54]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":11.905,"elevation":84.0,"azimuth":133.0},"recovery":[{"name":"drogue","cds":0.28501,"trigger":"apogee","lag":1.0,"inflation_time":0.5},{"name":"main","cds":1.1,"trigger":870.0,"lag":1.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"halcyon","name":"Halcyon","team":"Aerospace Team Graz","country":"Austria","year":2023,"motor":"Student-built N2O hybrid","measured":3450.0,"rocketpy":3212.78,"openrocket":null,"model_apogee":3221.696505,"notes":["Hybrid motor: fuel grain and oxidiser are modelled as one propellant mass at a fixed position."],"hybrid":true,"source":"https://docs.rocketpy.org/en/latest/examples/halcyon_flight_sim.html","rocket":{"name":"Halcyon (2023)","length":3.556,"reference_diameter":0.1524,"components":[{"type":"nose","shape":"parabolic","length":0.46,"diameter":0.1524},{"type":"body","position":0.46,"length":2.842,"diameter":0.1524},{"type":"transition","position":3.302,"length":0.254,"fore_diameter":0.1524,"aft_diameter":0.0992},{"type":"fins","count":4,"position":3.293,"root_chord":0.247,"tip_chord":0.045,"span":0.125,"sweep":0.202,"body_diameter":0.1524}]},"model":{"mass":{"m_dry":25.283,"s1":47.117476,"j":128.738048,"Ia_dry":0.096,"xp":2.72366,"kp_a2":0.002285,"kp_t2":0.009151,"nozzle":3.536},"motor":{"t":[0.0,0.0501,0.1001,0.1502,0.2002,0.2503,0.3003,0.3504,0.4005,0.4505,0.5006,0.5506,0.6007,0.6507,0.7008,0.7508,0.8009,0.8509,0.901,0.951,1.0011,1.0511,1.1012,1.1513,1.2013,1.2514,1.3014,1.3515,1.4015,1.4516,1.5016,1.5517,1.6018,1.6518,1.7019,1.7519,1.802,1.852,1.9021,1.9521,2.0022,2.0522,2.1023,2.1524,2.2024,2.2525,2.3025,2.3526,2.4026,2.4527,2.5027,2.5528,2.6029,2.6529,2.703,2.753,2.8031,2.8531,2.9032,2.9532,3.0033,3.0534,3.1034,3.1535,3.2035,3.2536,3.3036,3.3537,3.4037,3.4538,3.5038,3.5539,3.604,3.654,3.7041,3.7541,3.8042,3.8542,3.9043,3.9543,4.0044,4.0545,4.1045,4.1546,4.2046,4.2547,4.3047,4.3548,4.4048,4.4549,4.5049,4.555,4.605,4.6551,4.7051,4.7552,4.8053,4.8553,4.9054,4.9554,5.0,5.001],"f":[2.09,251.952,1214.795,1900.196,2033.648,2127.473,2094.421,2059.557,2065.918,2043.333,2061.724,2061.778,2016.66,2019.503,2019.343,2041.129,2032.013,2015.754,2028.957,2037.149,2029.206,2002.924,2030.112,2009.001,2066.131,2037.593,2028.104,2011.151,2028.228,2037.593,2041.236,1993.311,2003.83,2037.398,2040.969,1991.587,2024.426,1989.206,1993.915,2013.533,2026.824,1979.859,1994.963,2023.235,1961.431,1990.041,2020.107,2009.321,1992.919,1998.89,1999.317,2028.21,1989.668,1983.697,1996.402,1999.334,1988.299,2009.001,2011.685,2026.043,2001.698,2008.93,2015.327,1989.366,1963.741,2013.142,1971.773,1980.09,2004.63,1966.869,1972.84,1976.429,2003.084,1961.342,1957.149,1958.553,1970.174,1968.362,1952.226,1950.236,1932.218,1953.861,1946.398,1972.058,1950.059,1964.719,1959.441,1925.767,1947.002,1912.209,1925.821,1968.095,1928.095,1927.757,1939.965,1902.613,1958.837,2026.22,1711.907,1473.418,1363.949,0.0],"cum":[0.0,6.363752,43.032427,121.062952,219.409052,323.645133,429.192483,533.249632,636.59278,739.324055,842.155733,945.243283,1047.408155,1148.31223,1249.485322,1350.997122,1453.029329,1554.223504,1655.543515,1757.196165,1859.058358,1959.861608,2060.88916,2162.06894,2263.94724,2366.745526,2468.387951,2569.571289,2670.555764,2772.40458,2874.375305,2975.440708,3075.56909,3176.59979,3278.762883,3379.576783,3480.177909,3580.518709,3680.29589,3780.48209,3881.693033,3981.860108,4081.429399,4182.085259,4281.701909,4380.686282,4480.939982,4581.877154,4681.933154,4781.927969,4881.883144,4982.772695,5083.420539,5182.754664,5282.456144,5382.349544,5482.239751,5582.172251,5682.890435,5783.833635,5884.728547,5985.194779,6085.801204,6186.118763,6284.946438,6384.567357,6484.190232,6583.184401,6682.802401,6782.288451,6880.781176,6979.710364,7079.397165,7178.507815,7276.666014,7374.558564,7472.973176,7571.436576,7669.647305,7767.208855,7864.464328,7961.810607,8059.317082,8157.474404,8255.527329,8353.592518,8451.696518,8549.020979,8645.840204,8742.513439,8838.464189,8936.006785,9033.411535,9130.000628,9226.693678,9322.950257,9419.679579,9519.306004,9612.946085,9692.57921,9755.852494,9756.534469],"propellant_mass":5.40308,"total_impulse":9756.534469,"burn_time":5.001},"aero":{"backend":"lookup","table":{"m":[0.15,0.3,0.5,0.7,0.8],"off":[0.402,0.406,0.416,0.436,0.45],"on":[0.402,0.406,0.416,0.436,0.45]},"d_ref":0.1524,"A_ref":0.018241,"cd_scale":1.0,"fixed":[[2.0,0.23],[-1.15261,3.420049]],"fins":[[4,0.247,0.045,0.125,0.202,0.0762,3.413033]]},"env":{"elevation":130.0,"dT":0.0,"sounding":{"h":[160.6,380.2,604.9,835.3,1070.9,1312.9,1559.3,1811.5,2069.5,2333.3,2602.9,3163.8,3758.8,4394.4,5077.0,5815.5,6616.3,7493.2,8460.7,9544.8,10778.3,11466.0,12213.9,13038.6,13979.3,15095.3,16462.1,18660.1],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[296.59,294.61,293.4,293.24,292.47,291.2,288.79,286.33,283.83,281.52,279.26,274.77,271.89,269.07,266.06,261.86,257.04,250.93,244.38,235.95,226.07,220.15,213.81,209.06,208.65,209.1,209.42,211.73],"u":[-1.26,-1.5,1.36,5.43,7.81,8.53,9.14,10.56,12.71,14.86,16.78,19.78,17.35,10.42,8.83,10.9,13.83,15.56,21.05,22.59,22.38,20.82,19.69,20.39,17.77,13.72,7.54,7.82],"v":[3.49,5.2,7.24,9.06,8.71,8.14,7.58,7.17,7.11,7.31,7.34,5.74,2.51,4.75,8.62,9.07,8.23,7.61,5.53,-0.09,0.85,3.44,8.25,6.91,4.2,1.15,2.55,3.42]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":10.451,"elevation":85.0,"azimuth":90.0},"recovery":[{"name":"main","cds":9.621,"trigger":"apogee","lag":5.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"juno3","name":"Juno III","team":"Projeto Jupiter","country":"Brazil","year":2023,"motor":"Mandioca (student-built solid)","measured":3213.0,"rocketpy":3026.05,"openrocket":null,"model_apogee":3081.301831,"notes":[],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/juno3_flight_sim.html","rocket":{"name":"Juno III (2023)","length":2.771,"reference_diameter":0.131,"components":[{"type":"nose","shape":"parabolic","length":0.565,"diameter":0.131},{"type":"body","position":0.565,"length":2.138,"diameter":0.131},{"type":"transition","position":2.703,"length":0.068,"fore_diameter":0.131,"aft_diameter":0.107},{"type":"fins","count":4,"position":2.405,"root_chord":0.2,"tip_chord":0.12,"span":0.13,"sweep":0.08,"body_diameter":0.131}]},"model":{"mass":{"m_dry":24.05,"s1":35.52185,"j":67.535772,"Ia_dry":0.067,"xp":2.16,"kp_a2":0.001008,"kp_t2":0.054372,"nozzle":2.771},"motor":{"t":[0.0,0.0365,0.073,0.1094,0.1459,0.1824,0.2189,0.2553,0.2918,0.3283,0.3648,0.4013,0.4377,0.4742,0.5107,0.5472,0.5836,0.6201,0.6566,0.6931,0.7296,0.766,0.8025,0.839,0.8755,0.9119,0.9484,0.9849,1.0214,1.0579,1.0943,1.1308,1.1673,1.2038,1.2403,1.2767,1.3132,1.3497,1.3862,1.4226,1.4591,1.4956,1.5321,1.5686,1.605,1.6415,1.678,1.7145,1.7509,1.7874,1.8239,1.8604,1.8969,1.9333,1.9698,2.0063,2.0428,2.0792,2.1157,2.1522,2.1887,2.2252,2.2616,2.2981,2.3346,2.3711,2.4075,2.444,2.4805,2.517,2.5535,2.5899,2.6264,2.6629,2.6994,2.7358,2.7723,2.8088,2.8453,2.8818,2.9182,2.9547,2.9912,3.0277,3.0642,3.1006,3.1371,3.1736,3.2101,3.2465,3.283,3.3195,3.356,3.3925,3.4289,3.4654,3.5019,3.5384,3.5748,3.6113,3.6478,3.6843,3.7208,3.7572,3.7937,3.8302,3.8667,3.9031,3.9396,3.9761,4.0126,4.0491,4.0855,4.122,4.1585,4.195,4.2314,4.2679,4.3044,4.3409,4.3774,4.4138,4.4503,4.4868,4.5233,4.5597,4.5962,4.6327,4.6692,4.7057,4.7421,4.7786,4.8151,4.8516,4.8881,4.9245,4.961,4.9975,5.034,5.0704,5.1069,5.1434,5.1799,5.2164,5.2528,5.2893,5.3258,5.3623,5.3987,5.4352,5.4717,5.5082,5.5447,5.5811,5.6176,5.6541,5.6906,5.727,5.7635,5.8],"f":[8.378,13.393,20.485,41.348,126.178,224.366,291.851,381.237,479.198,574.435,684.415,784.527,868.403,935.82,969.673,1063.327,1162.921,1234.775,1303.207,1358.446,1418.617,1472.383,1511.666,1563.567,1601.24,1632.783,1662.242,1696.997,1719.973,1755.51,1775.684,1800.221,1834.676,1852.199,1877.987,1895.228,1925.098,1935.69,1940.192,1973.773,1988.949,2008.18,2026.831,2043.786,2053.597,2070.114,2085.233,2079.011,2080.186,2097.658,2117.35,2106.445,2112.449,2114.977,2124.024,2141.468,2124.166,2119.71,2111.005,2106.356,2109.163,2104.75,2094.067,2089.841,2091.906,2094.838,2090.694,2114.473,2132.105,2138.73,2131.891,2152.511,2170.267,2201.837,2252.677,2288.987,2288.774,2272.471,2274.874,2262.716,2272.006,2273.707,2303.815,2320.063,2319.019,2361.654,2459.331,2454.207,2434.688,2454.98,2459.555,2443.941,2450.271,2447.902,2424.075,2407.641,2391.746,2373.119,2355.26,2349.982,2330.794,2315.493,2284.914,2246.015,2216.09,2168.805,2112.786,2070.49,2034.666,1987.228,1932.73,1861.401,1800.993,1742.862,1701.877,1642.226,1582.704,1516.851,1470.199,1430.798,1372.597,1327.072,1295.453,1251.928,1193.146,1139.644,1087.531,1056.128,1017.837,961.723,900.292,857.892,820.145,773.28,730.725,677.262,642.422,597.032,554.431,516.157,478.474,446.305,413.592,381.202,344.103,310.23,267.482,236.295,205.624,177.768,161.415,135.201,104.965,73.134,51.749,27.698,9.578,0.0,0.0,0.0],"cum":[0.0,0.397321,1.015594,2.140955,5.198304,11.595732,21.016693,33.266894,48.969833,68.198635,91.172648,117.980839,148.064165,180.991235,215.766482,252.868732,293.386446,337.144398,383.462569,432.037737,482.719136,535.335336,589.794231,645.917233,703.674961,762.534179,822.668385,883.974497,946.3342,1009.761764,1074.029495,1139.289761,1205.626632,1272.9121,1340.987995,1409.660508,1479.381457,1549.840838,1620.575685,1691.809848,1764.129524,1837.077129,1910.716079,1985.00484,2059.57721,2134.834936,2210.670019,2286.667472,2362.364857,2438.61051,2515.534406,2592.618665,2669.61348,2746.552634,2823.914402,2901.759631,2979.607451,3056.845995,3134.056543,3211.023382,3287.956603,3364.860516,3441.278985,3517.635306,3593.952189,3670.360267,3746.536949,3823.281247,3900.781295,3978.724034,4056.662867,4134.638984,4213.529682,4293.32058,4374.615461,4457.273746,4540.817884,4624.060605,4707.049651,4789.860669,4872.392609,4955.351872,5038.891648,5123.277421,5207.940668,5293.128917,5381.111893,5470.783961,5560.006295,5648.998253,5738.688516,5828.177318,5917.496687,6006.888345,6095.558326,6183.737143,6271.325956,6358.284742,6444.34124,6530.211906,6615.636068,6700.430806,6784.388234,6866.851142,6948.284558,7028.308892,7106.447927,7182.583551,7257.502648,7330.902213,7402.441447,7471.684337,7538.339908,7603.015262,7665.881749,7726.911628,7785.605354,7842.172233,7896.685896,7949.629091,8000.79105,8049.925025,8097.786107,8144.27581,8188.89841,8231.355188,8272.001132,8311.122909,8348.97277,8385.09974,8418.988413,8451.075271,8481.699447,8510.779453,8538.227544,8563.852907,8587.93714,8610.557176,8631.571376,8651.056077,8669.208093,8686.08531,8701.77843,8716.28342,8729.483971,8741.425549,8751.968793,8761.162723,8769.205649,8776.202553,8782.392643,8787.805885,8792.188914,8795.430316,8797.709431,8799.159338,8799.839625,8800.013945,8800.013945,8800.013945],"propellant_mass":8.16938,"total_impulse":8800.013945,"burn_time":5.8},"aero":{"backend":"lookup","table":{"m":[0.01,0.0364,0.0628,0.0891,0.1155,0.1419,0.1683,0.1947,0.2211,0.2474,0.2738,0.3002,0.3266,0.353,0.3794,0.4057,0.4321,0.4585,0.4849,0.5113,0.5377,0.564,0.5904,0.6168,0.6432,0.6696,0.696,0.7223,0.7487,0.7751,0.8015,0.8279,0.8543,0.8806,0.907,0.9334,0.9598,0.9862,1.0126,1.0389,1.0653,1.0917,1.1181,1.1445,1.1709,1.1972,1.2236,1.25],"off":[0.5018,0.4634,0.4291,0.4065,0.3906,0.3785,0.3838,0.3862,0.3872,0.3872,0.3872,0.3872,0.3872,0.3862,0.3852,0.3852,0.3841,0.3831,0.3826,0.3821,0.381,0.3806,0.38,0.38,0.38,0.381,0.381,0.381,0.3821,0.3821,0.3831,0.3831,0.3841,0.3841,0.3866,0.4631,0.6593,0.8554,0.0011,0.0012,0.0014,0.0017,0.0019,0.0022,0.0024,0.0024,0.0023,0.0022],"on":[0.5018,0.4634,0.4291,0.4065,0.3906,0.3785,0.3838,0.3862,0.3872,0.3872,0.3872,0.3872,0.3872,0.3862,0.3852,0.3852,0.3841,0.3831,0.3826,0.3821,0.381,0.3806,0.38,0.38,0.38,0.381,0.381,0.381,0.3821,0.3821,0.3831,0.3831,0.3841,0.3841,0.3866,0.4631,0.6593,0.8554,0.0011,0.0012,0.0014,0.0017,0.0019,0.0022,0.0024,0.0024,0.0023,0.0022]},"d_ref":0.131,"A_ref":0.013478,"cd_scale":1.0,"fixed":[[2.0,0.2825],[-0.665695,2.735857]],"fins":[[4,0.2,0.12,0.13,0.08,0.0655,2.4825]]},"env":{"elevation":1480.0,"dT":0.0,"sounding":{"h":[59.0,279.6,506.9,740.2,979.3,1225.2,1478.5,1745.2,2018.5,2297.8,2583.8,3177.3,3801.3,4460.2,5160.6,5910.1,6721.3,7605.2,8582.0,9675.4,10931.5,11640.2,12421.6,13289.2,14266.0,15386.9,16714.3,18810.5],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[316.31,314.78,313.2,311.62,309.99,308.28,306.86,304.51,301.71,298.88,296.04,290.16,284.03,277.65,271.12,265.85,259.53,253.07,246.2,239.29,231.31,228.37,224.48,219.53,213.59,206.48,201.12,208.5],"u":[8.81,8.81,8.81,8.83,8.81,8.77,9.35,12.54,13.15,13.39,13.43,13.55,13.6,13.63,14.06,15.59,16.67,17.6,16.75,22.28,24.46,24.11,28.1,30.9,22.44,19.4,8.58,-0.73],"v":[4.53,4.52,4.52,4.52,4.51,4.47,4.68,6.39,6.83,7.06,7.16,7.47,7.73,8.09,8.73,6.97,6.22,4.68,4.01,0.75,6.05,5.35,4.56,2.28,6.36,11.73,3.7,5.75]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":5.076,"elevation":85.0,"azimuth":105.0},"recovery":[{"name":"drogue","cds":0.885,"trigger":"apogee","lag":0.5,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"lince","name":"Lince","team":"STAR UC3M","country":"Spain","year":2023,"motor":"Cesaroni M1101","measured":3587.0,"rocketpy":3284.12,"openrocket":null,"model_apogee":3285.295145,"notes":[],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/lince_flight_sim.html","rocket":{"name":"Lince (2023)","length":2.13142,"reference_diameter":0.104,"components":[{"type":"nose","shape":"parabolic","length":0.28,"diameter":0.104},{"type":"body","position":0.28,"length":1.82942,"diameter":0.104},{"type":"transition","position":2.10942,"length":0.022,"fore_diameter":0.104,"aft_diameter":0.09704},{"type":"fins","count":4,"position":1.93942,"root_chord":0.17,"tip_chord":0.0425,"span":0.0825,"sweep":0.1275,"body_diameter":0.104}]},"model":{"mass":{"m_dry":10.685135,"s1":11.202509,"j":16.738882,"Ia_dry":0.02132,"xp":1.79388,"kp_a2":0.000571,"kp_t2":0.034419,"nozzle":2.10942},"motor":{"t":[0.0,0.003,0.05,0.121,0.366,0.59,1.745,2.835,4.0,4.158,4.668,4.736],"f":[0.0,281.69,1436.62,1363.38,1263.85,1230.05,1322.07,1166.2,974.648,839.437,82.629,0.0],"cum":[0.0,0.422535,40.80282,140.20282,462.038495,741.355295,2215.204595,3571.311745,4818.355705,4961.66842,5196.79525,5199.604636],"propellant_mass":3.08303,"total_impulse":5199.604636,"burn_time":4.736},"aero":{"backend":"lookup","table":{"m":[0.1,0.25,0.5,0.75,0.85,0.9,0.98,1.0],"off":[0.6558,0.6538,0.6495,0.6648,0.7109,0.7558,0.9313,0.9898],"on":[0.6558,0.6538,0.6495,0.6648,0.7109,0.7558,0.9313,0.9898]},"d_ref":0.104,"A_ref":0.008495,"cd_scale":1.0,"fixed":[[2.0,0.14],[-0.258735,2.120293]],"fins":[[4,0.17,0.0425,0.0825,0.1275,0.052,2.02017]]},"env":{"elevation":158.0,"dT":0.0,"sounding":{"h":[171.5,391.8,617.9,849.8,1086.8,1328.9,1576.7,1829.6,2089.8,2355.8,2629.7,3197.9,3800.8,4443.6,5131.4,5870.6,6669.9,7545.4,8512.8,9591.9,10821.0,11509.5,12260.3,13088.6,14025.6,15129.4,16483.1,18674.6],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[297.17,296.31,296.45,295.44,293.74,291.85,289.82,288.23,286.96,285.13,282.88,278.62,275.45,271.6,267.04,261.76,256.41,250.97,243.44,234.9,225.83,220.57,214.95,209.45,206.54,206.6,208.5,209.93],"u":[-1.0,-1.52,-0.15,1.56,2.07,2.57,3.29,3.4,2.86,2.55,2.29,1.55,2.33,3.57,4.92,4.4,7.4,7.0,6.41,6.55,2.62,1.49,2.37,3.67,5.95,2.8,4.83,2.36],"v":[1.08,2.64,4.39,4.74,4.73,4.99,4.77,3.66,2.53,1.69,1.38,1.57,2.81,3.42,3.3,4.28,2.18,-0.76,-0.79,0.65,-4.93,-6.53,-7.47,-6.93,-1.43,-1.23,1.32,2.84]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":11.84251,"elevation":84.0,"azimuth":133.0},"recovery":[{"name":"main","cds":3.9,"trigger":"apogee","lag":0.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"prometheus","name":"Prometheus","team":"Western Engineering Rocketry Team","country":"Canada","year":2023,"motor":"Cesaroni M1520","measured":3898.37,"rocketpy":4190.05,"openrocket":null,"model_apogee":4181.872258,"notes":[],"hybrid":false,"source":"https://docs.rocketpy.org/en/latest/examples/prometheus_2022_flight_sim.html","rocket":{"name":"Prometheus (2023)","length":2.229,"reference_diameter":0.1397,"components":[{"type":"nose","shape":"parabolic","length":0.742,"diameter":0.1397},{"type":"body","position":0.742,"length":1.487,"diameter":0.1397},{"type":"fins","count":3,"position":1.956,"root_chord":0.268,"tip_chord":0.136,"span":0.13,"sweep":0.066,"body_diameter":0.1397}]},"model":{"mass":{"m_dry":16.911,"s1":23.576068,"j":38.876455,"Ia_dry":0.05,"xp":1.955,"kp_a2":0.00191,"kp_t2":0.02598,"nozzle":2.229},"motor":{"t":[0.0,0.04,0.082,0.176,0.748,1.652,2.676,3.89,4.399,4.616,4.877,4.897],"f":[0.0,1427.795,1706.389,1620.489,1734.249,1827.113,1715.676,1423.152,1404.579,661.661,69.649,0.0],"cum":[0.0,28.5559,94.373764,250.73703,1210.192098,2819.927722,4633.83569,6539.104286,7258.761826,7482.948866,7578.384821,7579.081311],"propellant_mass":3.737,"total_impulse":7579.081311,"burn_time":4.897},"aero":{"backend":"lookup","table":{"m":[0.0,0.15,0.45,0.77,0.82,0.88,0.94,0.99,1.04,1.24,1.33,1.49,3.0],"off":[0.422,0.422,0.38,0.32,0.3,0.3,0.32,0.37,0.44,0.43,0.42,0.39,0.39],"on":[0.4304,0.4304,0.3876,0.3264,0.306,0.306,0.3264,0.3774,0.4488,0.4386,0.4284,0.3978,0.3978]},"d_ref":0.1397,"A_ref":0.015328,"cd_scale":1.0,"fixed":[[2.0,0.371]],"fins":[[3,0.268,0.136,0.13,0.066,0.06985,2.037703]]},"env":{"elevation":1401.0,"dT":0.0,"sounding":{"h":[117.7,336.1,560.4,790.7,1026.9,1269.8,1520.9,1781.6,2049.7,2324.6,2606.1,3193.7,3813.9,4471.3,5171.8,5922.7,6733.9,7618.6,8599.1,9706.6,10983.5,11698.8,12481.0,13345.6,14314.3,15418.8,16736.6,18828.3],"lnp":[11.512925,11.487608,11.461632,11.434964,11.407565,11.379394,11.350407,11.320554,11.289782,11.258033,11.225243,11.156251,11.082143,11.0021,10.915088,10.819778,10.714418,10.596635,10.463103,10.308953,10.126631,10.021271,9.903488,9.769956,9.615805,9.433484,9.21034,8.853665],"T":[308.55,307.05,305.54,303.97,302.4,300.76,299.1,297.58,296.36,294.19,292.09,287.87,282.89,277.39,271.81,265.88,259.48,253.57,248.16,242.42,235.06,229.52,224.09,218.29,211.0,203.43,199.88,204.64],"u":[-0.04,-0.05,-0.04,-0.04,-0.03,-0.02,0.05,0.96,3.07,5.8,8.97,13.33,13.22,11.83,12.48,15.54,18.78,17.81,19.16,24.01,25.43,24.45,19.95,14.21,12.02,16.1,8.55,-4.1],"v":[-0.4,-0.4,-0.4,-0.4,-0.4,-0.42,-0.5,0.24,0.66,0.69,1.24,2.39,2.8,3.59,4.1,4.55,5.66,7.03,5.81,-0.72,-5.56,-0.68,2.12,4.61,10.76,9.49,6.27,3.24]}},"wind":{"model":"sounding","speed":0.0,"direction":0.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":4.97,"elevation":80.0,"azimuth":75.0},"recovery":[{"name":"drogue","cds":0.46698,"trigger":"apogee","lag":0.0,"inflation_time":0.5},{"name":"main","cds":5.7789,"trigger":457.2,"lag":0.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}},{"key":"defiance","name":"Defiance Mk. IV","team":"University of Toronto Aerospace Team","country":"Canada","year":2024,"motor":"Student-built N2O hybrid","measured":9308.32,"rocketpy":9238.01,"openrocket":null,"model_apogee":9219.486492,"notes":["Hybrid motor: fuel grain and oxidiser are modelled as one propellant mass at a fixed position.","Standard atmosphere with the team's constant wind; no recorded weather profile."],"hybrid":true,"source":"https://docs.rocketpy.org/en/latest/examples/defiance_flight_sim.html","rocket":{"name":"Defiance Mk. IV (2024)","length":5.172,"reference_diameter":0.14,"components":[{"type":"nose","shape":"parabolic","length":0.563,"diameter":0.14},{"type":"body","position":0.563,"length":4.284,"diameter":0.14},{"type":"transition","position":4.847,"length":0.0597,"fore_diameter":0.14,"aft_diameter":0.128},{"type":"body","position":4.9067,"length":0.2653,"diameter":0.128},{"type":"fins","count":3,"position":4.772,"root_chord":0.4,"tip_chord":0.2,"span":0.115,"sweep":0.2,"body_diameter":0.14}]},"model":{"mass":{"m_dry":51.043,"s1":116.530171,"j":415.78476,"Ia_dry":0.1205,"xp":2.78344,"kp_a2":0.002062,"kp_t2":0.131239,"nozzle":4.747},"motor":{"t":[0.0,0.1,0.1732,0.2464,0.3196,0.3928,0.466,0.5392,0.6124,0.6856,0.7588,0.832,0.9052,0.9784,1.0516,1.1248,1.198,1.2712,1.3444,1.4176,1.4908,1.564,1.6372,1.7104,1.7836,1.8568,1.93,2.0032,2.0764,2.1496,2.2228,2.296,2.3692,2.4424,2.5156,2.5888,2.662,2.7352,2.8084,2.8816,2.9548,3.0281,3.1013,3.1745,3.2477,3.3209,3.3941,3.4673,3.5405,3.6137,3.6869,3.7601,3.8333,3.9065,3.9797,4.0529,4.1261,4.1993,4.2725,4.3457,4.4189,4.4921,4.5653,4.6385,4.7117,4.7849,4.8581,4.9313,5.0045,5.0777,5.1509,5.2241,5.2973,5.3705,5.4437,5.5169,5.5901,5.6633,5.7365,5.8097,5.8829,5.9561,6.0293,6.1025,6.1757,6.2489,6.3221,6.3953,6.4685,6.5417,6.6149,6.6881,6.7613,6.8345,6.9077,6.9809,7.0541,7.1273,7.2005,7.2737,7.3469,7.4201,7.4933,7.5665,7.6397,7.7129,7.7861,7.8593,7.9325,8.0057,8.0789,8.1521,8.2253,8.2985,8.3717,8.4449,8.5181,8.5913,8.6645,8.7377,8.8109,8.8842,8.9574,9.0306,9.1038,9.177,9.2502,9.3234,9.3966,9.4698,9.543,9.6162,9.6894,9.7626,9.8358,9.909,9.9822,10.0554,10.1286,10.2018,10.275,10.3482,10.4214,10.4946,10.5678,10.641,10.7142,10.7874,10.8606,10.9338,11.007,11.0802,11.1534,11.2266,11.2998,11.373,11.4462,11.5194,11.5926,11.6658,11.739],"f":[0.0,504.075,1034.42,1565.51,2044.403,2485.546,2964.852,3449.269,3989.018,4500.56,5007.072,5516.849,5999.119,6465.41,6768.942,6730.196,6691.451,6662.211,6660.441,6648.995,6622.431,6572.661,6500.67,6426.728,6347.684,6261.547,6179.73,6085.724,5993.758,5906.833,5827.589,5755.9,5689.428,5639.417,5589.396,5554.554,5518.616,5491.915,5465.214,5456.449,5451.363,5446.41,5435.414,5422.684,5400.363,5376.986,5343.346,5313.041,5264.338,5221.571,5180.803,5132.526,5085.969,5036.95,4991.097,4947.992,4903.331,4856.533,4805.423,4750.626,4697.401,4647.807,4600.555,4546.12,4501.111,4460.618,4414.339,4368.482,4329.931,4293.174,4249.711,4210.402,4169.932,4126.569,4085.339,4044.853,3993.381,3941.617,3889.852,3820.013,3749.316,3677.698,3597.982,3520.904,3447.877,3373.694,3291.702,3215.675,3138.656,3071.677,3006.617,2938.698,2877.972,2821.02,2775.177,2727.717,2685.352,2644.443,2605.352,2564.22,2527.244,2491.002,2454.76,2419.739,2384.361,2349.642,2310.799,2271.099,2231.399,2192.078,2144.485,2095.182,2033.083,1966.871,1882.858,1804.61,1712.75,1617.338,1525.543,1431.026,1336.2,1237.695,1146.201,1065.796,979.38,913.611,849.948,794.746,747.553,710.443,680.79,654.783,635.848,617.376,600.729,584.962,569.468,554.106,540.851,525.275,508.442,494.307,479.534,464.38,448.598,432.364,417.471,400.883,387.102,379.686,385.935,395.686,405.99,417.481,428.511,440.507,453.197,464.958,477.985,491.15,0.0],"cum":[0.0,25.20375,81.512667,176.670105,308.792921,474.589054,674.073621,908.83045,1181.071754,1491.790309,1839.76964,2224.945148,2646.429577,3102.631339,3587.008622,4081.077073,4572.309353,5061.053382,5548.662445,6035.787803,6521.521994,7004.462362,7482.946276,7956.089043,8423.632522,8885.130377,9340.481115,9789.396731,10231.505773,10667.067403,11096.547248,11520.502946,11939.401951,12354.037678,12765.012233,13172.880803,13578.158825,13981.14426,14382.175181,14781.908047,15181.133966,15580.537347,15978.812105,16376.218492,16772.342012,17166.792986,17559.157137,17949.180901,18336.312972,18720.097242,19100.82413,19478.291972,19852.288889,20222.787724,20589.814244,20953.584902,21314.143323,21671.354346,22024.981935,22374.733329,22720.531117,23062.56573,23401.055779,23735.824084,24066.952739,24394.95202,24719.775446,25041.226695,25359.588611,25675.194254,25987.863845,26297.50398,26604.224205,26907.876141,27208.431974,27505.997001,27800.196366,28090.617293,28377.249058,28659.430117,28936.467558,29208.296271,29474.586159,29735.137386,29990.194771,30239.86427,30483.817763,30721.987761,30954.556276,31181.854464,31404.320024,31621.918553,31834.808675,32043.391782,32248.212593,32449.618513,32647.736838,32842.807335,33034.949832,33224.156168,33410.50375,33594.171554,33775.186443,33953.593106,34129.423166,34302.687676,34473.259817,34640.957283,34805.74871,34967.647968,35126.366174,35281.537986,35432.632485,35579.030802,35719.930883,35854.892212,35983.627588,36105.508809,36220.538253,36328.748679,36430.02915,36524.362402,36611.612996,36692.572086,36767.425528,36836.708998,36901.255258,36961.451058,37017.899201,37071.261855,37122.180983,37171.062955,37218.300049,37264.168048,37308.750691,37352.146981,37394.399119,37435.521928,37475.597354,37514.617565,37552.451608,37589.152221,37624.794802,37659.342054,37692.757049,37725.000258,37756.104219,37786.055975,37814.896226,37842.960667,37870.982396,37899.589724,37928.931066,37959.070105,37990.033412,38021.839471,38054.549037,38088.15351,38122.665224,38158.135565,38176.111655],"propellant_mass":19.5335,"total_impulse":38176.111655,"burn_time":11.739},"aero":{"backend":"lookup","table":{"m":[0.016,0.0263,0.0366,0.0469,0.0572,0.0675,0.0778,0.0881,0.0984,0.1087,0.119,0.1293,0.1396,0.1499,0.1602,0.1705,0.1808,0.1911,0.2014,0.2117,0.222,0.2323,0.2426,0.2529,0.2631,0.2734,0.2837,0.294,0.3043,0.3146,0.3249,0.3352,0.3455,0.3558,0.3661,0.3764,0.3867,0.397,0.4073,0.4176,0.4279,0.4382,0.4485,0.4588,0.4691,0.4794,0.4897,0.5],"off":[0.737,0.6852,0.651,0.643,0.643,0.643,0.643,0.643,0.644,0.644,0.644,0.644,0.644,0.645,0.645,0.645,0.646,0.646,0.646,0.647,0.647,0.648,0.648,0.649,0.649,0.65,0.65,0.651,0.6513,0.652,0.653,0.653,0.654,0.655,0.656,0.656,0.657,0.658,0.659,0.66,0.661,0.662,0.663,0.6639,0.665,0.666,0.667,0.668],"on":[0.737,0.6852,0.651,0.643,0.643,0.643,0.643,0.643,0.644,0.644,0.644,0.644,0.644,0.645,0.645,0.645,0.646,0.646,0.646,0.647,0.647,0.648,0.648,0.649,0.649,0.65,0.65,0.651,0.6513,0.652,0.653,0.653,0.654,0.655,0.656,0.656,0.657,0.658,0.659,0.66,0.661,0.662,0.663,0.6639,0.665,0.666,0.667,0.668]},"d_ref":0.14,"A_ref":0.015394,"cd_scale":1.0,"fixed":[[2.0,0.2815],[-0.328163,4.876404]],"fins":[[3,0.4,0.2,0.115,0.2,0.07,4.938667]]},"env":{"elevation":1383.4,"dT":0.0,"sounding":null},"wind":{"model":"constant","speed":3.068,"direction":109.0,"ref_height":10.0,"exponent":0.142857},"rail":{"length":10.0,"elevation":85.0,"azimuth":90.0},"recovery":[{"name":"drogue","cds":1.55,"trigger":"apogee","lag":0.0,"inflation_time":0.5},{"name":"main","cds":2.2,"trigger":305.0,"lag":0.0,"inflation_time":0.5}],"jet_damping":true,"inertia_rate":true}}],"stats":{"n":14,"flown":13,"ours_vs_measured":4.827798,"rocketpy_vs_measured":4.883373,"ours_vs_rocketpy":0.449263,"port":0.1}};
+const $ = id => document.getElementById(id);
+const LIB = DATA.library, BY = Object.fromEntries(LIB.map(e => [e.key, e]));
+const PH = { pad: 0, rail: 1, powered: 2, coast: 3, descent: 4, landed: 5 }, PHN = ["on the pad", "on the rail", "powered flight", "coasting", "under parachute", "landed"];
+const COL = { ember: [255, 64, 88], ice: [63, 208, 255], mint: [92, 242, 194], paper: [232, 241, 255], dim: [134, 152, 184], violet: [177, 140, 255], fire: [255, 146, 56] };
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const phaseCol = p => p <= PH.powered ? COL.ember : p === PH.coast ? COL.ice : COL.mint;
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EVN = { liftoff: "Liftoff", rail_exit: "Rail exit", burnout: "Burnout", apogee: "Apogee", landing: "Touchdown", max_q: "Max Q", mach1: "Mach 1" };
+const evLabel = n => EVN[n] || (n.startsWith("deploy:") ? n[7].toUpperCase() + n.slice(8) + " opens" : n);
+const fmt = (v, d = 0) => v.toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+const compass = d => ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(d / 22.5) % 16];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const FONT = '"Instrument Sans", sans-serif', MONO = '"Martian Mono", monospace';
+
+const S = { key: DATA.first, t: 0, playing: false, speed: 1, cam: "director", shot: "", az: -1.15, el: 0.13, zoom: 1, wind: false,
+            opts: null, whatif: false, directed: false, hoverT: null, intro: null, count: null, dirty: true, rival: null, query: "", parityHover: null };
+let F, BASE, GHOST = null, RIVAL = null, G, MODEL, ENV, MC = null;
+const camS = { t: [0, 0, 0], d: 100, from: null, blend: 1 };
+let cam = {}, particles = [], pulses = [], streaks = [], lastNow = 0, toastTimer = 0, lastNozzle = null, dragging = false;
+
+/* ---------------------------------------------------------------- flight objects */
+function idx(s, t) {
+  const ts = s.t; let lo = 0, hi = ts.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ts[m] <= t) lo = m; else hi = m; }
+  return [lo, hi, ts[hi] > ts[lo] ? Math.min(1, Math.max(0, (t - ts[lo]) / (ts[hi] - ts[lo]))) : 0];
+}
+function mkFlight(src) {
+  const s = src.samples, n = s.t.length, f = { samples: s, summary: src.summary };
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zm = 0, mt = 1, qi = 0, mi = -1;
+  s.g = new Array(n).fill(1);
+  for (let i = 0; i < n; i++) {
+    x0 = Math.min(x0, s.x[i]); x1 = Math.max(x1, s.x[i]); y0 = Math.min(y0, s.y[i]); y1 = Math.max(y1, s.y[i]); zm = Math.max(zm, s.z[i]); mt = Math.max(mt, s.thrust[i]);
+    if (s.t[i] <= src.summary.apogee_time) { if (s.qdyn[i] > s.qdyn[qi]) qi = i; if (mi < 0 && s.mach[i] >= 1) mi = i; }
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dt = s.t[b] - s.t[a];
+    if (dt > 1e-6 && s.phase[a] === s.phase[b] && s.phase[i] >= PH.rail && s.phase[i] < PH.landed)   // proper acceleration: what an accelerometer on board would read
+      s.g[i] = Math.hypot((s.vx[b] - s.vx[a]) / dt, (s.vy[b] - s.vy[a]) / dt, (s.vz[b] - s.vz[a]) / dt + 9.80665) / 9.80665;
+  }
+  let pg = 0; for (let i = 0; i < n; i++) if (s.phase[i] === PH.powered && s.g[i] > pg) pg = s.g[i];
+  f.summary.peak_g = pg; f.summary.max_q = s.qdyn[qi];
+  f.box = { x0, x1, y0, y1, zm }; f.maxThrust = mt; f.tmax = s.t[n - 1];
+  const evs = src.events.slice();
+  if (s.qdyn[qi] > 0) evs.push({ name: "max_q", t: s.t[qi], soft: true });
+  if (mi >= 0) evs.push({ name: "mach1", t: s.t[mi], soft: true });
+  evs.sort((a, b) => a.t - b.t);
+  f.ev = evs.map(e => { const a = idx(s, e.t)[0]; return { t: e.t, name: e.name, soft: !!e.soft, label: evLabel(e.name), p: [s.x[a], s.y[a], s.z[a]] }; });
+  f.time = n => { const e = f.ev.find(e => e.name === n); return e ? e.t : null; };
+  return f;
+}
+function sample(f, t) {
+  const s = f.samples, [a, b, u] = idx(s, t), L = k => s[k][a] + (s[k][b] - s[k][a]) * u;
+  const sg = s.q0[a] * s.q0[b] + s.q1[a] * s.q1[b] + s.q2[a] * s.q2[b] + s.q3[a] * s.q3[b] < 0 ? -1 : 1;
+  let q = ["q0", "q1", "q2", "q3"].map(k => s[k][a] + (sg * s[k][b] - s[k][a]) * u); const n = Math.hypot(...q) || 1; q = q.map(v => v / n);
+  return { p: [L("x"), L("y"), L("z")], q, speed: L("speed"), alpha: L("alpha_deg"), mach: L("mach"), thrust: L("thrust"), g: L("g"), qdyn: L("qdyn"), phase: s.phase[u < 0.5 ? a : b] };
+}
+function rot(q, v) {
+  const [w, x, y, z] = q, [a, b, c] = v;
+  return [(1 - 2 * (y * y + z * z)) * a + 2 * (x * y - w * z) * b + 2 * (x * z + w * y) * c,
+          2 * (x * y + w * z) * a + (1 - 2 * (x * x + z * z)) * b + 2 * (y * z - w * x) * c,
+          2 * (x * z - w * y) * a + 2 * (y * z + w * x) * b + (1 - 2 * (x * x + y * y)) * c];
+}
+
+/* ---------------------------------------------------------------- rocket mesh */
+function buildGeometry(r) {
+  const prof = [], fins = [];
+  for (const c of r.components) {
+    if (c.type === "nose") {
+      const L = c.length, R = c.diameter / 2, sh = c.shape || "ogive";
+      for (let i = 0; i <= 12; i++) {
+        const x = L * i / 12; let rr;
+        if (sh === "cone") rr = R * x / L; else if (sh === "parabolic") rr = R * (2 * x / L - (x / L) ** 2);
+        else if (sh === "ellipsoid") rr = R * Math.sqrt(Math.max(0, 1 - (1 - x / L) ** 2));
+        else { const rho = (R * R + L * L) / (2 * R); rr = Math.sqrt(Math.max(0, rho * rho - (L - x) ** 2)) + R - rho; }
+        prof.push([x, rr, 0]);
+      }
+    } else if (c.type === "body") { const n = Math.max(1, Math.round(c.length / (r.length / 10))); for (let i = 0; i <= n; i++) prof.push([c.position + c.length * i / n, c.diameter / 2, 1]); }
+    else if (c.type === "transition") prof.push([c.position, c.fore_diameter / 2, 1], [c.position + c.length, c.aft_diameter / 2, 1]);
+    else if (c.type === "fins") fins.push(c);
+  }
+  prof.sort((a, b) => a[0] - b[0]);
+  const L = r.length, finStart = fins.length ? Math.min(...fins.map(f => f.position)) : L * 0.85;
+  return { prof, fins, L, mid: L * 0.55, rTail: prof[prof.length - 1][1], finStart, dref: r.reference_diameter };
+}
+const SUN = (() => { const v = [-0.45, -0.55, 0.7], n = Math.hypot(...v); return v.map(x => x / n); })();
+function shade(base, n) { const d = Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]), k = 0.42 + 0.58 * d; return `rgb(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0})`; }
+
+/* ---------------------------------------------------------------- camera */
+function bounds() {
+  const b = Object.assign({}, F.box);
+  const add = o => { b.x0 = Math.min(b.x0, o.x0); b.x1 = Math.max(b.x1, o.x1); b.y0 = Math.min(b.y0, o.y0); b.y1 = Math.max(b.y1, o.y1); b.zm = Math.max(b.zm, o.zm || 0); };
+  if (GHOST) add(GHOST.box); if (RIVAL) add(RIVAL.f.box); if (MC && MC.box) add(MC.box);
+  b.x0 = Math.min(b.x0, 0); b.x1 = Math.max(b.x1, 0); b.y0 = Math.min(b.y0, 0); b.y1 = Math.max(b.y1, 0);
+  const span = Math.max(b.x1 - b.x0, b.y1 - b.y0, 1);
+  return { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, span, zm: b.zm, size: Math.max(span, b.zm) };
+}
+function shotFor(cur, B) {          // the director picks a framing for each part of the flight
+  const over = { name: "overview", t: [B.cx, B.cy, B.zm * 0.47], d: 1.6 * B.size };
+  const mode = S.cam === "director" ? (S.directed ? "auto" : "overview") : S.cam;
+  if (mode === "overview") return over;
+  if (mode === "chase") return { name: "chase", t: cur.p, d: 9 * G.L };
+  const orbit = { name: "orbit", t: [B.cx + (cur.p[0] - B.cx) * 0.7, B.cy + (cur.p[1] - B.cy) * 0.7, Math.max(cur.p[2] * 0.85, B.zm * 0.12)], d: 0.62 * B.size };
+  if (mode === "orbit") return orbit;
+  const tExit = F.time("rail_exit") || 0, tBurn = F.time("burnout") || tExit, tAp = F.summary.apogee_time, t = S.t;
+  if (S.count || t < tExit + 0.5) return { name: "pad", t: [cur.p[0], cur.p[1], cur.p[2] + G.L * 0.2], d: 13 * G.L };
+  if (t < tBurn) return { name: "boost", t: cur.p, d: 20 * G.L };
+  if (t < tAp - Math.min(4, tAp * 0.25)) return orbit;
+  if (t < tAp + 3) return { name: "apogee", t: cur.p, d: Math.max(0.2 * B.size, 60 * G.L) };
+  if (t < F.tmax - 7) return over;
+  return { name: "landing", t: [cur.p[0], cur.p[1], Math.max(cur.p[2], 0) * 0.6], d: Math.max(0.22 * B.size, 50 * G.L) };
+}
+function retarget() { camS.from = { t: camS.t.slice(), d: camS.d }; camS.blend = 0; S.dirty = true; }
+function updateCamera(W, H, cur, B, dt) {
+  const g = shotFor(cur, B); g.d /= S.zoom;
+  if (g.name !== S.shot) { S.shot = g.name; retarget(); }
+  if (camS.blend < 1 && camS.from && !REDUCED) {
+    camS.blend = Math.min(1, camS.blend + dt / 1.1);
+    const u = camS.blend, e = u * u * (3 - 2 * u);
+    camS.t = camS.from.t.map((v, i) => v + (g.t[i] - v) * e); camS.d = Math.exp(Math.log(camS.from.d) + (Math.log(g.d) - Math.log(camS.from.d)) * e);
+  } else { camS.t = g.t.slice(); camS.d = g.d; camS.blend = 1; }
+  const ce = Math.cos(S.el), T = camS.t, d = camS.d;
+  const C = [T[0] + d * ce * Math.cos(S.az), T[1] + d * ce * Math.sin(S.az), Math.max(T[2] + d * Math.sin(S.el), 0.5)];
+  const dd = Math.hypot(T[0] - C[0], T[1] - C[1], T[2] - C[2]) || 1, fw = [T[0] - C[0], T[1] - C[1], T[2] - C[2]].map(v => v / dd);
+  let rt = [fw[1], -fw[0], 0]; const rn = Math.hypot(rt[0], rt[1]) || 1; rt = rt.map(v => v / rn);
+  const up = [rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2], rt[0] * fw[1] - rt[1] * fw[0]];
+  const shake = (!REDUCED && S.playing && cur.thrust > 0 && (g.name === "pad" || g.name === "boost" || g.name === "chase")) ? 2.2 * cur.thrust / F.maxThrust : 0;
+  cam = { C, fw, rt, up, f: H / (2 * Math.tan(0.36)), cx: W / 2 + (Math.random() - 0.5) * shake, cy: H * 0.5 - 6 + (Math.random() - 0.5) * shake, W, H, pitch: Math.asin(Math.max(-1, Math.min(1, -fw[2]))) };
+}
+function proj(p) {
+  const x = p[0] - cam.C[0], y = p[1] - cam.C[1], z = p[2] - cam.C[2], d = x * cam.fw[0] + y * cam.fw[1] + z * cam.fw[2];
+  if (d < 1e-3) return null;
+  return [cam.cx + cam.f * (x * cam.rt[0] + y * cam.rt[1] + z * cam.rt[2]) / d, cam.cy - cam.f * (x * cam.up[0] + y * cam.up[1] + z * cam.up[2]) / d, d];
+}
+function dirToScreen(d) {
+  const z = d[0] * cam.fw[0] + d[1] * cam.fw[1] + d[2] * cam.fw[2]; if (z < 0.05) return null;
+  return [cam.cx + cam.f * (d[0] * cam.rt[0] + d[1] * cam.rt[1] + d[2] * cam.rt[2]) / z, cam.cy - cam.f * (d[0] * cam.up[0] + d[1] * cam.up[1] + d[2] * cam.up[2]) / z];
+}
+function seg(g, a, b) { const A = proj(a), B = proj(b); if (A && B) { g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); } }
+const nice = x => { const e = Math.pow(10, Math.floor(Math.log10(x))), m = x / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(50, Math.round(r.width * d)), h = Math.max(50, Math.round(r.height * d));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height];
+}
+
+/* ---------------------------------------------------------------- the scene */
+const STARS = Array.from({ length: 170 }, (_, i) => { const r = n => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); }; return [r(1) * 6.283, 0.06 + r(2) * 1.25, 0.4 + r(3) * 0.9]; });
+const ridge = (th, k) => 0.5 + 0.28 * Math.sin(3 * th + 1 + k) + 0.2 * Math.sin(7 * th + 2.3 * k) + 0.12 * Math.sin(13 * th + 0.7 + k) + 0.07 * Math.sin(29 * th + 4 * k);
+function drawSky(g, W, H, alt, B) {
+  const hy = cam.cy - cam.f * Math.tan(cam.pitch), high = Math.min(1, alt / 6000);
+  const sky = g.createLinearGradient(0, Math.min(hy - H, 0), 0, hy);
+  sky.addColorStop(0, "#010208"); sky.addColorStop(0.45, "#040f28"); sky.addColorStop(0.78, "#0a2a52"); sky.addColorStop(0.93, "#12507e"); sky.addColorStop(1, "#39a9d6");
+  g.fillStyle = sky; g.fillRect(0, 0, W, Math.max(0, hy));
+  const sunP = dirToScreen([Math.cos(2.7), Math.sin(2.7), 0.012]);          // a low sun in the north-west
+  if (sunP) { const r = H * 0.75, gl = g.createRadialGradient(sunP[0], hy, 0, sunP[0], hy, r); gl.addColorStop(0, "rgba(190,240,255,0.7)"); gl.addColorStop(0.08, "rgba(80,200,255,0.38)"); gl.addColorStop(0.4, "rgba(40,120,255,0.12)"); gl.addColorStop(1, "rgba(40,120,255,0)");
+    g.globalCompositeOperation = "lighter"; g.fillStyle = gl; g.fillRect(0, 0, W, Math.max(0, hy)); g.globalCompositeOperation = "source-over"; }
+  for (const [th, ph, sz] of STARS) {
+    const P = dirToScreen([Math.cos(ph) * Math.cos(th), Math.cos(ph) * Math.sin(th), Math.sin(ph)]);
+    if (!P || P[1] > hy - 26 || P[0] < 0 || P[0] > W || P[1] < 0) continue;
+    g.fillStyle = rgba(COL.paper, Math.min(0.9, ph * 0.9 + high * 0.4) * (0.5 + 0.5 * sz / 1.3)); g.fillRect(P[0], P[1], sz, sz);
+  }
+  for (const [k, hgt, col] of [[0.0, 34, "#0f2a4a"], [2.1, 20, "#081831"]]) {     // two mountain ridges on the horizon
+    g.fillStyle = col; g.beginPath(); g.moveTo(-2, hy + 1);
+    for (let x = -2; x <= W + 6; x += 6) { const dx = cam.fw[0] * cam.f + cam.rt[0] * (x - cam.cx), dy = cam.fw[1] * cam.f + cam.rt[1] * (x - cam.cx); g.lineTo(x, hy - hgt * (H / 620) * ridge(Math.atan2(dy, dx), k)); }
+    g.lineTo(W + 6, hy + 1); g.closePath(); g.fill();
+  }
+  const gr = g.createLinearGradient(0, hy, 0, Math.max(H, hy + 1));
+  gr.addColorStop(0, "#081831"); gr.addColorStop(0.15, "#06112a"); gr.addColorStop(1, "#02050d");
+  g.fillStyle = gr; g.fillRect(0, Math.max(0, hy), W, H);
+}
+function drawGround(g, B, cur) {
+  const close = camS.d < 60 * G.L, step = nice(Math.max(camS.d / 9, 1)), ext = Math.ceil(Math.max(close ? 0 : B.span * 0.8, camS.d * 0.9) / step) * step;
+  const ox = Math.round(camS.t[0] / step) * step, oy = Math.round(camS.t[1] / step) * step;
+  g.lineWidth = 1;
+  for (let u = -ext; u <= ext + 1e-9; u += step) for (let w = -ext; w < ext - 1e-9; w += step) {
+    for (const [a, b] of [[[ox + u, oy + w, 0], [ox + u, oy + w + step, 0]], [[ox + w, oy + u, 0], [ox + w + step, oy + u, 0]]]) {
+      const A = proj(a), Bp = proj(b); if (!A || !Bp) continue;
+      const fade = Math.max(0, 1 - Math.hypot(u, w + step / 2) / ext);
+      g.strokeStyle = rgba([70, 175, 255], 0.04 + 0.22 * fade * fade); g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(Bp[0], Bp[1]); g.stroke();
+    }
+  }
+  const al = Math.max(step * 1.2, camS.d * 0.07);
+  g.font = "600 11px " + FONT; g.lineWidth = 1.5;
+  for (const [d, name] of [[[1, 0, 0], "EAST"], [[0, 1, 0], "NORTH"]]) {
+    g.strokeStyle = rgba(COL.dim, 0.8); g.beginPath(); seg(g, [0, 0, 0], d.map(v => v * al)); g.stroke();
+    const P = proj(d.map(v => v * al * 1.12)); if (P) { g.fillStyle = rgba(COL.dim, 0.95); g.fillText(name, P[0] - 14, P[1] + 12); }
+  }
+  const P0 = proj([0, 0, 0]); if (P0) { g.strokeStyle = rgba(COL.ember, 0.9); g.lineWidth = 2; g.beginPath(); g.arc(P0[0], P0[1], 5, 0, 7); g.stroke(); }
+  // launch rail, drawn at the same scale as the rocket
+  const k = Math.max(1, 0.06 * camS.d / G.L), el = S.opts.railElevation * Math.PI / 180, az = MODEL.rail.azimuth * Math.PI / 180, rl = (MODEL.rail.length + G.L * 0.5) * k;
+  const rd = [Math.cos(el) * Math.sin(az), Math.cos(el) * Math.cos(az), Math.sin(el)], off = [Math.cos(az) * G.dref * 0.9 * k, -Math.sin(az) * G.dref * 0.9 * k, 0];
+  g.strokeStyle = rgba(COL.dim, 0.75); g.lineWidth = 1.4; g.beginPath(); seg(g, off, rd.map((v, i) => v * rl + off[i]));
+  for (let i = 0; i <= 6; i++) { const a = rd.map((v, j) => v * rl * i / 6 + off[j]); seg(g, a, [a[0] + off[0] * 0.8, a[1] + off[1] * 0.8, a[2]]); }
+  g.stroke();
+  // altitude ladder above the pad
+  if (!close) {
+    const st = nice(B.zm / 4); g.font = "400 10px " + MONO; g.strokeStyle = rgba(COL.dim, 0.35); g.fillStyle = rgba(COL.dim, 0.85); g.lineWidth = 1;
+    g.setLineDash([2, 6]); g.beginPath(); seg(g, [0, 0, 0], [0, 0, B.zm]); g.stroke(); g.setLineDash([]);
+    for (let h = st; h <= B.zm + 1e-6; h += st) { const P = proj([0, 0, h]); if (!P) continue; g.beginPath(); g.moveTo(P[0] - 5, P[1]); g.lineTo(P[0] + 5, P[1]); g.stroke(); g.textAlign = "right"; g.fillText(`${fmt(h)} m`, P[0] - 9, P[1] + 3); g.textAlign = "left"; }
+  }
+  g.fillStyle = rgba(COL.dim, 0.7); g.font = "400 10.5px " + MONO; g.textAlign = "right"; g.fillText(`grid ${fmt(step)} m`, cam.W - 16, cam.H - 126); g.textAlign = "left";
+}
+function drawWind(g, B, dt) {
+  if (!S.wind) { streaks = []; return; }
+  const sx = Math.max(B.span, B.zm * 0.6) * 0.75, gain = B.size / 140;
+  if (streaks.length !== 130) streaks = Array.from({ length: 130 }, () => [B.cx + (Math.random() - 0.5) * 2 * sx, B.cy + (Math.random() - 0.5) * 2 * sx, Math.random() * B.zm * 1.05]);
+  g.lineCap = "round";
+  for (const p of streaks) {
+    const w = ENV.wind(p[2]), sp = Math.hypot(w[0], w[1]);
+    if (!REDUCED) { p[0] += w[0] * gain * dt; p[1] += w[1] * gain * dt; }
+    if (p[0] > B.cx + sx) p[0] -= 2 * sx; if (p[0] < B.cx - sx) p[0] += 2 * sx; if (p[1] > B.cy + sx) p[1] -= 2 * sx; if (p[1] < B.cy - sx) p[1] += 2 * sx;
+    if (sp < 0.05) continue;
+    const len = gain * 0.55, A = proj(p), Bp = proj([p[0] - w[0] * len, p[1] - w[1] * len, p[2]]); if (!A || !Bp) continue;
+    g.strokeStyle = rgba(COL.ice, Math.min(0.55, 0.12 + sp / 30)); g.lineWidth = 1.1; g.beginPath(); g.moveTo(Bp[0], Bp[1]); g.lineTo(A[0], A[1]); g.stroke();
+  }
+  g.lineCap = "butt"; g.fillStyle = rgba(COL.ice, 0.85); g.font = "400 10.5px " + MONO; g.textAlign = "right";
+  g.fillText(`wind streaks drawn ${fmt(gain)}× real speed`, cam.W - 16, cam.H - 154); g.textAlign = "left";
+}
+function drawDispersion(g, now) {
+  if (!MC || !MC.x.length) return;
+  for (let i = 0; i < MC.x.length; i++) {
+    const age = REDUCED ? 1 : Math.min(1, (now - MC.born[i]) / 500), P = proj([MC.x[i], MC.y[i], (1 - age) * (1 - age) * F.box.zm * 0.25]); if (!P) continue;
+    g.fillStyle = rgba(COL.ice, 0.3 + 0.5 * age); g.beginPath(); g.arc(P[0], P[1], 2 + 3 * (1 - age), 0, 7); g.fill();
+  }
+  if (!MC.e95) return;
+  const e = REDUCED ? 1 : Math.min(1, (now - MC.doneAt) / 900);
+  for (const [el, dash, label] of [[MC.e95, [], "95% of landings"], [MC.e50, [5, 5], "50%"]]) {
+    g.setLineDash(dash); g.strokeStyle = rgba(COL.ember, 0.95); g.lineWidth = 1.8; g.beginPath(); let first = true, lab = null;
+    for (let i = 0; i <= 96 * e; i++) {
+      const a = 2 * Math.PI * i / 96, u = el.a * Math.cos(a), w = el.b * Math.sin(a);
+      const P = proj([el.cx + u * Math.cos(el.ang) - w * Math.sin(el.ang), el.cy + u * Math.sin(el.ang) + w * Math.cos(el.ang), 0]);
+      if (!P) { first = true; continue; } if (first) { g.moveTo(P[0], P[1]); first = false; } else g.lineTo(P[0], P[1]); if (i === 12) lab = P;
+    }
+    g.stroke(); g.setLineDash([]);
+    if (lab && e >= 1) { g.fillStyle = rgba(COL.ember, 1); g.font = "600 11px " + FONT; g.fillText(label, lab[0] + 8, lab[1] + 4); }
+  }
+}
+function drawTrail(g, f, tNow, style) {
+  const s = f.samples, n = s.t.length, st = Math.max(1, Math.floor(n / 1400)), ia = idx(s, Math.min(tNow, f.tmax))[0];
+  if (style === "ghost") {
+    g.setLineDash([6, 6]); g.strokeStyle = rgba(COL.paper, 0.38); g.lineWidth = 1.3; g.beginPath();
+    for (let i = 0; i + st < n; i += st) seg(g, [s.x[i], s.y[i], s.z[i]], [s.x[i + st], s.y[i + st], s.z[i + st]]);
+    g.stroke(); g.setLineDash([]); return;
+  }
+  g.strokeStyle = "rgba(6,9,24,0.55)"; g.lineWidth = 3; g.beginPath();
+  for (let i = 0; i + st < n; i += st) seg(g, [s.x[i], s.y[i], 0], [s.x[i + st], s.y[i + st], 0]);
+  g.stroke();
+  const run = (from, to, width, alpha) => {
+    let last = -1; g.lineWidth = width; g.lineCap = "round";
+    for (let i = from; i < to; i += st) {
+      const j = Math.min(i + st, to), ph = style === "rival" ? 9 : s.phase[j];
+      if (ph !== last) { if (last >= 0) g.stroke(); g.beginPath(); g.strokeStyle = rgba(style === "rival" ? COL.violet : phaseCol(ph), alpha); last = ph; }
+      seg(g, [s.x[i], s.y[i], s.z[i]], [s.x[j], s.y[j], s.z[j]]);
+    }
+    if (last >= 0) g.stroke();
+  };
+  run(Math.floor(ia / st) * st, n - 1, 1.2, 0.22);
+  run(0, ia, 9, 0.13); run(0, ia, 2.6, 1);
+  g.lineCap = "butt";
+}
+function drawRocket(g, cur, k, now, G, maxThrust, tint) {
+  const W = v => { const r = rot(cur.q, v); return [cur.p[0] + r[0] * k, cur.p[1] + r[1] * k, cur.p[2] + r[2] * k]; };
+  const polys = [], NS = 18, view = p => [cam.C[0] - p[0], cam.C[1] - p[1], cam.C[2] - p[2]];
+  const add = (pts, col, nrm, twoSided) => {
+    const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length, a[2] + p[2] / pts.length], [0, 0, 0]), v = view(c);
+    const facing = nrm[0] * v[0] + nrm[1] * v[1] + nrm[2] * v[2];
+    if (facing < 0 && !twoSided) return;
+    const P = pts.map(proj); if (P.some(x => !x)) return;
+    polys.push([P.reduce((a, x) => a + x[2], 0) / P.length, P, shade(col, facing < 0 ? nrm.map(x => -x) : nrm)]);
+  };
+  const accent = tint || COL.ember, body = [222, 232, 246], band = [20, 30, 56], finc = tint ? tint : [232, 52, 78];
+  for (let j = 1; j < G.prof.length; j++) {
+    const [s0, r0, k0] = G.prof[j - 1], [s1, r1] = G.prof[j]; if (s1 - s0 < 1e-9) continue;
+    const slope = (r1 - r0) / (s1 - s0), sm = (s0 + s1) / 2;
+    const col = k0 === 0 ? accent : (sm > G.finStart - G.L * 0.03 ? band : (Math.abs(sm - G.L * 0.33) < G.L * 0.025 ? accent : body));
+    for (let i = 0; i < NS; i++) {
+      const a0 = 2 * Math.PI * i / NS, a1 = 2 * Math.PI * (i + 1) / NS, am = (a0 + a1) / 2, nb = [slope, Math.cos(am), Math.sin(am)], nn = Math.hypot(...nb);
+      add([W([G.mid - s0, r0 * Math.cos(a0), r0 * Math.sin(a0)]), W([G.mid - s1, r1 * Math.cos(a0), r1 * Math.sin(a0)]), W([G.mid - s1, r1 * Math.cos(a1), r1 * Math.sin(a1)]), W([G.mid - s0, r0 * Math.cos(a1), r0 * Math.sin(a1)])], col, rot(cur.q, nb.map(x => x / nn)));
+    }
+  }
+  const tail = []; for (let i = 0; i < NS; i++) { const a = 2 * Math.PI * i / NS; tail.push(W([G.mid - G.L, G.rTail * Math.cos(a), G.rTail * Math.sin(a)])); }
+  add(tail, [22, 24, 60], rot(cur.q, [-1, 0, 0]));
+  for (const f of G.fins) {
+    const rb = (f.body_diameter || G.dref) / 2, sw = f.sweep || 0;
+    for (let i = 0; i < f.count; i++) {
+      const a = 2 * Math.PI * i / f.count + 0.3, c = Math.cos(a), sn = Math.sin(a);
+      add([[f.position, rb], [f.position + sw, rb + f.span], [f.position + sw + f.tip_chord, rb + f.span], [f.position + f.root_chord, rb]].map(([st, r]) => W([G.mid - st, r * c, r * sn])), finc, rot(cur.q, [0, -sn, c]), true);
+    }
+  }
+  if (cur.phase === PH.descent) {
+    const sway = REDUCED ? 0 : Math.sin(now / 900) * 0.06, R = k * G.L * 0.62, top = W([G.mid + G.L * 1.9, G.L * sway * 2, 0]), nosep = W([G.mid, 0, 0]), NG = 12;
+    const ring = ph => { const o = []; for (let i = 0; i <= NG; i++) { const a = 2 * Math.PI * i / NG; o.push([top[0] + R * Math.cos(ph) * Math.cos(a), top[1] + R * Math.cos(ph) * Math.sin(a), top[2] + R * 0.75 * Math.sin(ph) - R * 0.5]); } return o; };
+    const rings = [ring(0), ring(0.55), ring(1.05), ring(1.5)];
+    g.strokeStyle = rgba(COL.paper, 0.45); g.lineWidth = 0.8; g.beginPath(); for (let i = 0; i < NG; i += 2) seg(g, rings[0][i], nosep); g.stroke();
+    for (let b = 0; b < 3; b++) for (let i = 0; i < NG; i++) {
+      const a = 2 * Math.PI * (i + 0.5) / NG, ph = (b + 0.5) * 0.5;
+      add([rings[b][i], rings[b][i + 1], rings[b + 1][i + 1], rings[b + 1][i]], i % 2 ? [238, 240, 255] : accent, [Math.cos(ph) * Math.cos(a), Math.cos(ph) * Math.sin(a), Math.sin(ph)], true);
+    }
+  }
+  polys.sort((a, b) => b[0] - a[0]);
+  for (const [, P, c] of polys) { g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]); g.closePath(); g.fillStyle = c; g.strokeStyle = c; g.lineWidth = 0.6; g.fill(); g.stroke(); }
+  if (cur.thrust > 0) {
+    const len = G.L * (0.5 + 0.9 * cur.thrust / maxThrust), r = G.rTail * 0.85, tip = proj(W([G.mid - G.L - len, 0, 0])), core = proj(W([G.mid - G.L - len * 0.45, 0, 0]));
+    g.globalCompositeOperation = "lighter";
+    for (const [tp, rr, colr] of [[tip, r, rgba(COL.fire, 0.55)], [core, r * 0.55, "rgba(255,236,170,0.9)"]]) {
+      if (!tp) continue;
+      for (let i = 0; i < 6; i++) { const a = Math.PI * i / 6, p1 = proj(W([G.mid - G.L, rr * Math.cos(a), rr * Math.sin(a)])), p2 = proj(W([G.mid - G.L, -rr * Math.cos(a), -rr * Math.sin(a)])); if (!p1 || !p2) continue; g.fillStyle = colr; g.globalAlpha = 0.35; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(tp[0], tp[1]); g.lineTo(p2[0], p2[1]); g.closePath(); g.fill(); }
+    }
+    const np = proj(W([G.mid - G.L, 0, 0]));          // glow around the nozzle
+    if (np) { const rad = Math.max(10, cam.f * k * G.dref * 7 / np[2]), gl = g.createRadialGradient(np[0], np[1], 0, np[0], np[1], rad); gl.addColorStop(0, rgba(COL.fire, 0.5 * cur.thrust / maxThrust)); gl.addColorStop(1, rgba(COL.fire, 0)); g.globalAlpha = 1; g.fillStyle = gl; g.beginPath(); g.arc(np[0], np[1], rad, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  }
+  return W([G.mid - G.L, 0, 0]);
+}
+function stepParticles(g, cur, k, nozzle, dt) {
+  if (REDUCED) return;
+  const emitting = S.playing && cur.thrust > 0 && nozzle;
+  if (emitting) {
+    const ax = rot(cur.q, [-1, 0, 0]), n = Math.min(18, Math.ceil(dt * 520)), sz = k * G.dref, vel = ax.map(a => -a * cur.speed * S.speed);
+    const near = lastNozzle && Math.hypot(nozzle[0] - lastNozzle[0], nozzle[1] - lastNozzle[1], nozzle[2] - lastNozzle[2]) < cur.speed * S.speed * 0.2 + k * G.L;
+    const from = near ? lastNozzle : nozzle;
+    for (let i = 0; i < n; i++) {
+      const j = () => (Math.random() - 0.5) * sz * 1.1, fire = i % 3 !== 0, sp = sz * (fire ? 12 : 4), u = Math.random(), carry = fire ? 0.92 : 0.12;
+      particles.push({ p: [from[0] + (nozzle[0] - from[0]) * u + j(), from[1] + (nozzle[1] - from[1]) * u + j(), from[2] + (nozzle[2] - from[2]) * u + j()],
+        v: [vel[0] * carry + ax[0] * sp + j() * 3, vel[1] * carry + ax[1] * sp + j() * 3, vel[2] * carry + ax[2] * sp + j() * 3], age: 0,
+        life: fire ? 0.16 + Math.random() * 0.14 : 1.8 + Math.random() * 1.8, r: sz * (fire ? 0.38 : 0.8), fire, z: nozzle[2] });
+    }
+  }
+  lastNozzle = emitting ? nozzle : null;
+  if (particles.length > 800) particles.splice(0, particles.length - 800);
+  for (const pass of [false, true]) {
+    g.globalCompositeOperation = pass ? "lighter" : "source-over";
+    for (const p of particles) {
+      if (p.fire !== pass) continue;
+      const u = p.age / p.life, P = proj(p.p); if (!P || u >= 1) continue;
+      const rad = Math.max(0.6, cam.f * p.r * (1 + (p.fire ? 1.5 : 5) * u) / P[2]);
+      g.fillStyle = p.fire ? (u < 0.3 ? `rgba(255,226,160,${0.5 * (1 - u)})` : rgba(COL.fire, 0.45 * (1 - u))) : `rgba(170,190,225,${0.16 * (1 - u)})`;
+      g.beginPath(); g.arc(P[0], P[1], rad, 0, 7); g.fill();
+    }
+  }
+  g.globalCompositeOperation = "source-over";
+  for (const p of particles) {
+    p.age += dt; for (let i = 0; i < 3; i++) p.p[i] += p.v[i] * dt;
+    if (!p.fire) { const w = ENV.wind(Math.max(p.z, 0)), dr = Math.min(1, dt * 3.5), wk = B_SIZE / 600; p.v = [p.v[0] * (1 - dr) + w[0] * wk * dr, p.v[1] * (1 - dr) + w[1] * wk * dr, p.v[2] * (1 - dr)]; if (p.p[2] < 0) p.p[2] = 0; }   // smoke drifts downwind
+  }
+  particles = particles.filter(p => p.age < p.life);
+}
+let B_SIZE = 1000;
+function drawScene(now, dt) {
+  const [g, W, H] = fit($("scene")), cur = sample(F, S.t), B = bounds(); B_SIZE = B.size;
+  updateCamera(W, H, cur, B, dt);
+  const k = Math.max(1, 0.06 * camS.d / G.L);
+  drawSky(g, W, H, cur.p[2], B); drawGround(g, B, cur); drawWind(g, B, dt); drawDispersion(g, now);
+  if (GHOST) drawTrail(g, GHOST, 0, "ghost");
+  let rcur = null;
+  if (RIVAL) { drawTrail(g, RIVAL.f, S.t, "rival"); rcur = sample(RIVAL.f, Math.min(S.t, RIVAL.f.tmax)); }
+  drawTrail(g, F, S.t, "main");
+  g.setLineDash([3, 5]); g.strokeStyle = rgba(COL.paper, 0.4); g.lineWidth = 1; g.beginPath(); seg(g, cur.p, [cur.p[0], cur.p[1], 0]); g.stroke(); g.setLineDash([]);
+  if (camS.d > 60 * G.L) {
+    g.font = "500 11px " + FONT; let i = 0;
+    for (const e of F.ev) {
+      if (e.name === "liftoff" || e.name === "rail_exit" || e.soft) continue;
+      const P = proj(e.p); if (!P) continue; const done = S.t >= e.t - 1e-6;
+      g.fillStyle = done ? rgba(COL.paper, 1) : "#060918"; g.strokeStyle = rgba(COL.paper, done ? 1 : 0.6); g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(P[0], P[1] - 5); g.lineTo(P[0] + 5, P[1]); g.lineTo(P[0], P[1] + 5); g.lineTo(P[0] - 5, P[1]); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = rgba(COL.paper, done ? 0.95 : 0.55); g.fillText(e.label, P[0] + 10, P[1] + (i++ % 2 ? 16 : -7));
+    }
+  }
+  for (const p of pulses) { const P = proj(p.p); if (!P) continue; const u = p.age / 1.3; g.strokeStyle = rgba(p.c || COL.paper, 0.8 * (1 - u)); g.lineWidth = 2; g.beginPath(); g.arc(P[0], P[1], 6 + (p.big ? 130 : 60) * u, 0, 7); g.stroke(); if (p.big) { g.beginPath(); g.arc(P[0], P[1], 6 + 70 * u, 0, 7); g.stroke(); } p.age += dt; }
+  pulses = pulses.filter(p => p.age < 1.3);
+  if (rcur) { drawRocket(g, rcur, k, now, RIVAL.G, RIVAL.f.maxThrust, COL.violet); const P = proj(rcur.p); if (P) { g.fillStyle = rgba(COL.violet, 1); g.font = "600 11px " + FONT; g.fillText(RIVAL.name, P[0] + 12, P[1] - 12); } }
+  const nozzle = drawRocket(g, cur, k, now, G, F.maxThrust, null);
+  stepParticles(g, cur, k, nozzle, dt);
+  g.fillStyle = rgba(COL.dim, 0.75); g.font = "400 10.5px " + MONO; g.textAlign = "right";
+  g.fillText(k > 1.05 ? `rocket drawn ${Math.round(k)}× size` : "rocket at true scale", cam.W - 16, cam.H - 140); g.textAlign = "left";
+  return cur;
+}
+
+/* ---------------------------------------------------------------- telemetry, timeline, tiles */
+const setText = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
+function drawTelemetry(cur) {
+  setText("t-alt", fmt(Math.max(0, cur.p[2]))); setText("t-spd", fmt(cur.speed, 1)); setText("t-mach", cur.mach.toFixed(3));
+  setText("t-g", cur.g.toFixed(1)); setText("t-q", (cur.qdyn / 1000).toFixed(1));
+  setText("t-aoa", cur.phase >= PH.descent || cur.phase <= PH.rail ? "–" : cur.alpha.toFixed(1));
+  const ax = rot(cur.q, [1, 0, 0]); setText("t-tilt", (Math.acos(Math.max(-1, Math.min(1, ax[2]))) * 180 / Math.PI).toFixed(1));
+  const pe = $("t-phase"); if (pe.dataset.ph !== String(cur.phase)) { pe.dataset.ph = cur.phase; pe.style.color = rgba(phaseCol(cur.phase), 1); pe.innerHTML = `<i></i><span>${PHN[cur.phase]}</span>`; }
+  const w = ENV.wind(Math.max(cur.p[2], 0)), ws = Math.hypot(w[0], w[1]), wf = (Math.atan2(-w[0], -w[1]) * 180 / Math.PI + 360) % 360;
+  setText("t-wind", ws < 0.05 ? "calm" : `${ws.toFixed(1)} m/s from ${compass(wf)}`);
+  $("t-windarrow").setAttribute("transform", `rotate(${(wf + 180) % 360})`); $("t-windarrow").style.opacity = ws < 0.05 ? 0.2 : 1;
+  const u = F.tmax > 0 ? S.t / F.tmax : 0;
+  $("done").style.width = (u * 100) + "%"; $("thumb").style.left = (u * 100) + "%"; $("scrub").value = S.t;
+  $("clock").innerHTML = `<b>T+ ${S.t.toFixed(2)} s</b> / ${F.tmax.toFixed(1)} s`;
+  $("playicon").setAttribute("d", S.playing ? "M3 1.5h3.5v13H3zM9.5 1.5H13v13H9.5z" : "M3 1.5v13l11-6.5z"); $("play").setAttribute("aria-label", S.playing ? "Pause" : "Play");
+}
+function buildTimeline() {
+  const s = F.samples, bar = $("bar"); let html = "", start = 0;
+  for (let i = 1; i <= s.t.length; i++) if (i === s.t.length || s.phase[i] !== s.phase[i - 1]) {
+    html += `<span style="width:${(s.t[Math.min(i, s.t.length - 1)] - s.t[start]) / F.tmax * 100}%;background:${rgba(phaseCol(s.phase[i - 1]), 1)}"></span>`; start = i;
+  }
+  bar.innerHTML = html;
+  for (const e of $("track").querySelectorAll(".tick")) e.remove();
+  F.ev.forEach((e, i) => { const b = document.createElement("button"); b.className = "tick" + (e.soft ? " soft" : ""); b.style.left = (e.t / F.tmax * 100) + "%"; b.title = `${e.label} · ${e.t.toFixed(2)} s`; b.setAttribute("aria-label", b.title); b.dataset.i = i; $("track").appendChild(b); });
+  $("scrub").max = F.tmax;
+}
+function tiles() {
+  const u = F.summary, b = S.whatif ? BASE.summary : null;
+  const T = [["Apogee", u.apogee, "m", 0, "apogee"], ["Top speed", u.max_speed, "m/s", 0, "max_speed"], ["Top Mach", u.max_mach, "", 2, "max_mach"],
+             ["Peak g-load", u.peak_g, "g", 1, "peak_g"], ["Off the rail at", u.rail_exit_speed, "m/s", 1, "rail_exit_speed"], ["Lands this far away", u.landing_distance, "m", 0, "landing_distance"]];
+  $("tiles").innerHTML = T.map(([k, v, un, d, key]) => {
+    let delta = "";
+    if (b) { const dv = v - b[key]; delta = Math.abs(dv) >= 0.5 * Math.pow(10, -d) ? `<span class="${dv > 0 ? "up" : "down"}">${dv > 0 ? "+" : "−"}${fmt(Math.abs(dv), d)} ${un}</span>` : `<span style="color:var(--dim)">no change</span>`; }
+    return `<div class="tile"><div class="lbl">${k}</div><div class="v">${fmt(v, d)}<small>${un}</small></div><div class="d">${delta}</div></div>`;
+  }).join("");
+}
+
+/* ---------------------------------------------------------------- model against reality */
+function bars() {
+  const e = BY[S.key], rows = [];
+  if (e.measured) rows.push(["Real flight", e.measured, COL.paper, "measured"]);
+  if (e.rocketpy) rows.push(["RocketPy", e.rocketpy, COL.dim, "published"]);
+  if (e.openrocket) rows.push(["OpenRocket", e.openrocket, COL.dim, "published"]);
+  rows.push(["This model", e.model_apogee, COL.ice, e.measured ? `${e.model_apogee >= e.measured ? "+" : "−"}${Math.abs(100 * (e.model_apogee / e.measured - 1)).toFixed(1)}%` : ""]);
+  if (S.whatif) rows.push(["Your what-if", F.summary.apogee, COL.ember, "now"]);
+  if (RIVAL) rows.push([RIVAL.name, RIVAL.f.summary.apogee, COL.violet, "racing"]);
+  const top = Math.max(...rows.map(r => r[1]));
+  $("bars").innerHTML = rows.map(([k, v, c, note]) => `<div class="brow"><span class="k">${esc(k)}</span><span class="b"><i style="width:${v / top * 100}%;background:${rgba(c, 1)}"></i></span><span class="x">${fmt(v)} m <small>${note}</small></span></div>`).join("");
+}
+const PAR = { m: { l: 44, r: 10, t: 8, b: 26 }, lo: 300, hi: 12000 };
+function parityXY(W, H) {
+  const m = PAR.m, L = v => Math.log(v / PAR.lo) / Math.log(PAR.hi / PAR.lo);
+  return [v => m.l + (W - m.l - m.r) * L(v), v => H - m.b - (H - m.t - m.b) * L(v)];
+}
+function drawParity() {
+  const [g, W, H] = fit($("parity")), [X, Y] = parityXY(W, H), m = PAR.m; g.clearRect(0, 0, W, H);
+  g.font = "400 9.5px " + MONO;
+  for (const v of [500, 1000, 2000, 5000, 10000]) {
+    g.strokeStyle = "rgba(90,170,255,0.1)"; g.lineWidth = 1; g.beginPath(); g.moveTo(X(v), m.t); g.lineTo(X(v), H - m.b); g.moveTo(m.l, Y(v)); g.lineTo(W - m.r, Y(v)); g.stroke();
+    g.fillStyle = rgba(COL.dim, 0.9); g.textAlign = "center"; g.fillText(v >= 1000 ? v / 1000 + " km" : v + " m", X(v), H - m.b + 12); g.textAlign = "right"; g.fillText(v >= 1000 ? v / 1000 + " km" : v + " m", m.l - 5, Y(v) + 3);
+  }
+  g.fillStyle = rgba(COL.ice, 0.07); g.beginPath(); g.moveTo(X(PAR.lo), Y(PAR.lo * 1.1)); g.lineTo(X(PAR.hi / 1.1), Y(PAR.hi)); g.lineTo(X(PAR.hi), Y(PAR.hi)); g.lineTo(X(PAR.hi), Y(PAR.hi / 1.1)); g.lineTo(X(PAR.lo * 1.1), Y(PAR.lo)); g.lineTo(X(PAR.lo), Y(PAR.lo)); g.closePath(); g.fill();
+  g.strokeStyle = rgba(COL.paper, 0.45); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(PAR.lo), Y(PAR.lo)); g.lineTo(X(PAR.hi), Y(PAR.hi)); g.stroke(); g.setLineDash([]);
+  g.textAlign = "center"; g.fillStyle = rgba(COL.dim, 0.9); g.font = "500 10.5px " + FONT; g.fillText("measured apogee", (m.l + W - m.r) / 2, H - 2);
+  g.save(); g.translate(10, (m.t + H - m.b) / 2); g.rotate(-Math.PI / 2); g.fillText("simulated", 0, 0); g.restore(); g.textAlign = "left";
+  for (const e of LIB) {
+    if (!e.measured) continue;
+    const x = X(e.measured), y = Y(e.model_apogee), cur = e.key === S.key, hov = e.key === S.parityHover, riv = RIVAL && e.key === RIVAL.key;
+    g.fillStyle = cur ? rgba(COL.ember, 1) : riv ? rgba(COL.violet, 1) : rgba(COL.ice, hov ? 1 : 0.75); g.beginPath(); g.arc(x, y, cur || hov ? 6 : 4, 0, 7); g.fill();
+    if (cur || hov) { g.strokeStyle = rgba(COL.paper, 0.9); g.lineWidth = 1.5; g.stroke(); g.fillStyle = rgba(COL.paper, 1); g.font = "600 11px " + FONT; const left = x > W * 0.6; g.textAlign = left ? "right" : "left"; g.fillText(e.name, x + (left ? -10 : 10), y - 8); g.textAlign = "left"; }
+  }
+}
+
+/* ---------------------------------------------------------------- plots */
+const PLOTS = [["p-alt", "z", "Altitude", "m", 0, COL.ice], ["p-spd", "speed", "Speed", "m/s", 0, COL.ember], ["p-g", "g", "G-load", "g", 1, COL.mint]];
+function drawPlots() {
+  for (const [id, key, label, unit, dec, col] of PLOTS) {
+    const [g, W, H] = fit($(id)); g.clearRect(0, 0, W, H);
+    const s = F.samples, ys = s[key], m = { l: 40, r: 8, t: 18, b: 6 }, others = [GHOST, RIVAL && RIVAL.f].filter(Boolean), tmax = Math.max(F.tmax, ...others.map(o => o.tmax));
+    let hi = 1e-9; for (const v of ys) if (v > hi) hi = v; for (const o of others) for (const v of o.samples[key]) if (v > hi) hi = v;
+    const stp = nice(hi / 2), top = Math.ceil(hi / stp - 1e-9) * stp || 1;
+    const X = t => m.l + (W - m.l - m.r) * t / tmax, Y = v => H - m.b - (H - m.t - m.b) * Math.min(v, top) / top;
+    g.font = "400 9.5px " + MONO; g.textAlign = "right";
+    for (const v of [0, top / 2, top]) { g.strokeStyle = "rgba(90,170,255,0.12)"; g.lineWidth = 1; g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(W - m.r, Y(v)); g.stroke(); g.fillStyle = rgba(COL.dim, 0.9); g.fillText(String(+v.toPrecision(3)), m.l - 6, Y(v) + 3); }
+    g.textAlign = "left"; g.font = "500 11.5px " + FONT; g.fillStyle = rgba(COL.paper, 0.9); g.fillText(label, m.l, 11);
+    const path = (f, k) => { const a = f.samples[k], t = f.samples.t, st = Math.max(1, Math.floor(a.length / 600)); g.beginPath(); g.moveTo(X(t[0]), Y(a[0])); for (let i = st; i < a.length; i += st) g.lineTo(X(t[i]), Y(a[i])); g.lineTo(X(t[a.length - 1]), Y(a[a.length - 1])); };
+    if (GHOST) { path(GHOST, key); g.setLineDash([4, 4]); g.strokeStyle = rgba(COL.paper, 0.4); g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); }
+    if (RIVAL) { path(RIVAL.f, key); g.strokeStyle = rgba(COL.violet, 0.9); g.lineWidth = 1.4; g.stroke(); }
+    path(F, key); g.strokeStyle = rgba(col, 1); g.lineWidth = 1.8; g.stroke();
+    g.lineTo(X(F.tmax), Y(0)); g.lineTo(X(0), Y(0)); g.closePath(); const gr = g.createLinearGradient(0, m.t, 0, H); gr.addColorStop(0, rgba(col, 0.28)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fill();
+    for (const e of F.ev) { if (e.soft) continue; g.strokeStyle = "rgba(238,240,255,0.16)"; g.beginPath(); g.moveTo(X(e.t), m.t); g.lineTo(X(e.t), H - m.b); g.stroke(); }
+    const mark = (t, strong) => { const [a, b, u] = idx(s, t), v = ys[a] + (ys[b] - ys[a]) * u, x = X(t); g.strokeStyle = rgba(COL.paper, strong ? 0.9 : 0.45); g.lineWidth = 1; g.beginPath(); g.moveTo(x, m.t); g.lineTo(x, H - m.b); g.stroke(); g.fillStyle = rgba(strong ? COL.paper : col, 1); g.beginPath(); g.arc(x, Y(v), strong ? 3.5 : 3, 0, 7); g.fill(); return v; };
+    const v = mark(S.t, true), hv = S.hoverT != null && S.hoverT <= F.tmax ? mark(S.hoverT, false) : null;
+    g.textAlign = "right"; g.font = "500 11px " + MONO; g.fillStyle = rgba(col, 1);
+    g.fillText(hv != null ? `${fmt(hv, dec)} ${unit} at ${S.hoverT.toFixed(1)} s` : `${fmt(v, dec)} ${unit}`, W - m.r, 11); g.textAlign = "left";
+  }
+}
+
+/* ---------------------------------------------------------------- what-if lab */
+function defaults() {
+  const hasRec = MODEL.wind.model !== "none", w = ArkSim.windAt(MODEL, {}, 100);
+  return { windMode: hasRec ? "recorded" : "custom", windSpeed: hasRec ? Math.round(w.speed * 2) / 2 : 0, windFrom: hasRec ? Math.round(w.from / 5) * 5 % 360 : 270, railElevation: MODEL.rail.elevation, dragScale: 1, impulseScale: 1, massScale: 1 };
+}
+function isDefault(o) { const d = defaults(); return o.windMode === d.windMode && (o.windMode === "recorded" || (o.windSpeed === d.windSpeed && o.windFrom === d.windFrom)) && Math.abs(o.railElevation - d.railElevation) < 0.5 && o.dragScale === 1 && o.impulseScale === 1 && o.massScale === 1; }
+function drawDial() {
+  const [g, W, H] = fit($("dial")), c = W / 2, R = W / 2 - 12, o = S.opts, cust = o.windMode === "custom"; g.clearRect(0, 0, W, H);
+  for (const r of [1 / 3, 2 / 3, 1]) { g.strokeStyle = "rgba(90,170,255,0.2)"; g.lineWidth = 1; g.beginPath(); g.arc(c, c, R * r, 0, 7); g.stroke(); }
+  g.font = "500 9.5px " + MONO; g.fillStyle = rgba(COL.dim, 1); g.textAlign = "center";
+  for (const [t, a] of [["N", 0], ["E", 90], ["S", 180], ["W", 270]]) g.fillText(t, c + (R + 7) * Math.sin(a * Math.PI / 180), c - (R + 7) * Math.cos(a * Math.PI / 180) + 3);
+  const w = cust ? { speed: o.windSpeed, from: o.windFrom } : ArkSim.windAt(MODEL, {}, 100), a = w.from * Math.PI / 180, rr = R * Math.min(1, w.speed / 15);
+  const px = c + rr * Math.sin(a), py = c - rr * Math.cos(a), col = cust ? COL.ember : COL.ice;
+  g.strokeStyle = rgba(col, 0.9); g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(c, c); g.stroke();
+  g.fillStyle = rgba(col, 1); g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill(); g.strokeStyle = rgba(COL.paper, 0.9); g.lineWidth = 1.5; g.stroke();
+  g.fillStyle = rgba(COL.paper, 0.9); g.beginPath(); g.arc(c, c, 2.5, 0, 7); g.fill(); g.textAlign = "left";
+}
+function syncLab() {
+  const o = S.opts, cust = o.windMode === "custom";
+  $("windmode").hidden = MODEL.wind.model === "none";
+  for (const b of $("windmode").children) b.setAttribute("aria-pressed", b.dataset.w === o.windMode);
+  $("s-tilt").value = Math.round(90 - o.railElevation); $("s-cd").value = Math.round(o.dragScale * 100); $("s-imp").value = Math.round(o.impulseScale * 100); $("s-mass").value = Math.round(o.massScale * 100);
+  const w = ArkSim.windAt(MODEL, {}, 100);
+  $("o-wind").innerHTML = cust ? `<b>${o.windSpeed.toFixed(1)}</b> m/s from ${compass(o.windFrom)} (${o.windFrom}°)<br>the same at every height` : (MODEL.wind.model === "none" ? "<b>0</b> m/s" : `<b>${w.speed.toFixed(1)}</b> m/s from ${compass(w.from)} near the ground<br>recorded profile, changes with height`);
+  $("o-tilt").textContent = `${Math.round(90 - o.railElevation)}°`; $("o-cd").textContent = `${Math.round(o.dragScale * 100)}%`; $("o-imp").textContent = `${Math.round(o.impulseScale * 100)}%`; $("o-mass").textContent = `${Math.round(o.massScale * 100)}%`;
+  drawDial();
+}
+function applyLab() {
+  syncLab(); ENV = ArkSim.env(MODEL, S.opts); mcClear();
+  if (isDefault(S.opts)) { S.whatif = false; GHOST = null; F = BASE; }
+  else {
+    const r = ArkSim.simulate(MODEL, S.opts);
+    if (r.failed) { $("labnote").textContent = r.failed; return; }
+    S.whatif = true; GHOST = BASE; F = mkFlight(r);
+  }
+  $("badge").hidden = !S.whatif; $("badge").textContent = "What-if flight · the dashed line is the original"; $("reset").hidden = !S.whatif;
+  $("labnote").textContent = "Every change re-flies the rocket in your browser.";
+  S.intro = null; S.count = null; S.playing = false; S.directed = false; S.t = F.summary.apogee_time; particles = [];
+  buildTimeline(); tiles(); bars(); retarget();
+}
+
+/* ---------------------------------------------------------------- live Monte Carlo */
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function mcClear() { MC = null; requestAnimationFrame(drawMcMap); $("mc-prog").style.width = "0"; $("mc-stat").textContent = "Not run yet for these conditions."; $("mc-run").disabled = false; $("mc-run").textContent = "Fly 200 variations"; }
+function mcStart() {
+  const rnd = mulberry(20261114), nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  MC = { n: 0, total: 200, x: [], y: [], apo: [], born: [], fails: 0, nrm, base: Object.assign({}, S.opts), box: null, e95: null };
+  $("mc-run").disabled = true; $("mc-run").textContent = "Flying…"; S.dirty = true;
+}
+function ellipse(xs, ys, p) {
+  const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n; let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) { sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); }
+  sxx /= n - 1; syy /= n - 1; sxy /= n - 1;
+  const tr = sxx + syy, det = sxx * syy - sxy * sxy, d = Math.sqrt(Math.max(tr * tr / 4 - det, 0)), l1 = tr / 2 + d, l2 = Math.max(tr / 2 - d, 0), k = Math.sqrt(-2 * Math.log(1 - p));
+  return { cx: mx, cy: my, a: k * Math.sqrt(l1), b: k * Math.sqrt(l2), ang: Math.abs(sxy) < 1e-12 ? (sxx >= syy ? 0 : Math.PI / 2) : Math.atan2(l1 - sxx, sxy) };
+}
+function mcStep(now) {
+  if (!MC || MC.n >= MC.total) return false;
+  const t0 = performance.now(), b = MC.base, g = MC.nrm;
+  while (MC.n < MC.total && performance.now() - t0 < 14) {
+    const o = Object.assign({}, b, { fast: true, massScale: b.massScale * (1 + 0.01 * g()), dragScale: b.dragScale * (1 + 0.05 * g()), impulseScale: b.impulseScale * (1 + 0.03 * g()),
+      windSpeedOffset: 1.5 * g(), windDirOffset: 15 * g(), railElevation: b.railElevation + g(), azimuthOffset: 3 * g(), cdsScale: 1 + 0.1 * g() });
+    const r = ArkSim.simulate(MODEL, o); MC.n++;
+    if (r.failed) { MC.fails++; continue; }
+    MC.x.push(r.summary.landing_x); MC.y.push(r.summary.landing_y); MC.apo.push(r.summary.apogee); MC.born.push(now);
+  }
+  const xs = MC.x, ys = MC.y;
+  if (xs.length) MC.box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), zm: 0 };
+  $("mc-prog").style.width = (100 * MC.n / MC.total) + "%"; requestAnimationFrame(drawMcMap);
+  if (MC.n >= MC.total && xs.length > 5) {
+    MC.e95 = ellipse(xs, ys, 0.95); MC.e50 = ellipse(xs, ys, 0.5); MC.doneAt = now;
+    const mean = MC.apo.reduce((a, c) => a + c, 0) / MC.apo.length, sd = Math.sqrt(MC.apo.reduce((a, c) => a + (c - mean) ** 2, 0) / (MC.apo.length - 1));
+    $("mc-stat").innerHTML = `<b>${fmt(mean)} ± ${fmt(sd)} m</b> apogee over ${MC.apo.length} flights<br>95% land inside an ellipse ${fmt(2 * MC.e95.a)} m long and ${fmt(2 * MC.e95.b)} m wide<br>centred ${fmt(Math.hypot(MC.e95.cx, MC.e95.cy))} m from the pad` + (MC.fails ? `<br>${MC.fails} flights failed` : "");
+    $("mc-run").disabled = false; $("mc-run").textContent = "Fly 200 again"; retarget();
+  } else $("mc-stat").textContent = `${MC.n} of ${MC.total} flown…`;
+  return true;
+}
+
+function drawMcMap() {            // the landing area seen from above, north up
+  if (!F) return;
+  const [g, W, H] = fit($("mcmap")); g.clearRect(0, 0, W, H);
+  const lx = F.summary.landing_x, ly = F.summary.landing_y; let x0 = Math.min(0, lx), x1 = Math.max(0, lx), y0 = Math.min(0, ly), y1 = Math.max(0, ly);
+  if (MC && MC.box) { x0 = Math.min(x0, MC.box.x0); x1 = Math.max(x1, MC.box.x1); y0 = Math.min(y0, MC.box.y0); y1 = Math.max(y1, MC.box.y1); }
+  const pad = 22, span = Math.max(x1 - x0, y1 - y0, 20) * 1.15, sc = Math.min(W - 2 * pad, H - 2 * pad) / span, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const X = x => W / 2 + (x - cx) * sc, Y = y => H / 2 - (y - cy) * sc, st = nice(span / 4);
+  g.strokeStyle = "rgba(90,170,255,0.1)"; g.lineWidth = 1; g.beginPath();
+  for (let v = Math.ceil((cx - W / sc) / st) * st; v < cx + W / sc; v += st) { g.moveTo(X(v), 0); g.lineTo(X(v), H); }
+  for (let v = Math.ceil((cy - H / sc) / st) * st; v < cy + H / sc; v += st) { g.moveTo(0, Y(v)); g.lineTo(W, Y(v)); }
+  g.stroke();
+  if (MC) { g.fillStyle = rgba(COL.ice, 0.7); for (let i = 0; i < MC.x.length; i++) { g.beginPath(); g.arc(X(MC.x[i]), Y(MC.y[i]), 1.8, 0, 7); g.fill(); }
+    if (MC.e95) for (const [el, dash] of [[MC.e95, []], [MC.e50, [4, 4]]]) { g.setLineDash(dash); g.strokeStyle = rgba(COL.ember, 0.95); g.lineWidth = 1.6; g.beginPath(); g.ellipse(X(el.cx), Y(el.cy), el.a * sc, el.b * sc, -el.ang, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]); } }
+  g.strokeStyle = rgba(COL.paper, 0.9); g.lineWidth = 2; g.beginPath(); g.moveTo(X(lx) - 4, Y(ly) - 4); g.lineTo(X(lx) + 4, Y(ly) + 4); g.moveTo(X(lx) + 4, Y(ly) - 4); g.lineTo(X(lx) - 4, Y(ly) + 4); g.stroke();
+  g.fillStyle = rgba(COL.ember, 1); g.beginPath(); g.moveTo(X(0), Y(0) - 6); g.lineTo(X(0) + 5, Y(0) + 4); g.lineTo(X(0) - 5, Y(0) + 4); g.closePath(); g.fill();
+  g.font = "400 9.5px " + MONO; g.fillStyle = rgba(COL.dim, 1); g.fillText("pad ▲   nominal landing ×   north ↑", 6, 12);
+  g.strokeStyle = rgba(COL.dim, 0.9); g.lineWidth = 1.5; g.beginPath(); g.moveTo(W - 10 - st * sc, H - 10); g.lineTo(W - 10, H - 10); g.stroke(); g.textAlign = "right"; g.fillText(`${fmt(st)} m`, W - 10, H - 15); g.textAlign = "left";
+}
+
+/* ---------------------------------------------------------------- library */
+function renderList() {
+  const q = S.query.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  const hits = LIB.filter(e => { const hay = `${e.name} ${e.team} ${e.country} ${e.motor} ${e.year || ""} ${e.hybrid ? "hybrid" : "solid"}`.toLowerCase(); return words.every(w => hay.includes(w)); });
+  $("libcount").textContent = `${hits.length} of ${LIB.length}`;
+  $("list").innerHTML = hits.length ? hits.map(e => `<div class="item" role="button" tabindex="0" data-key="${e.key}" aria-current="${e.key === S.key}">
+      <span class="n">${esc(e.name)}${e.year ? ` <span style="color:var(--dim);font-weight:400">${e.year}</span>` : ""}</span>
+      <span class="a"><b>${fmt(e.measured || e.model_apogee)}</b>m ${e.measured ? "flown" : "simulated"}</span>
+      <span class="s">${esc(e.team)}${e.country ? " · " + esc(e.country) : ""}</span>
+      <span class="s">${esc(e.motor)}</span>
+      ${e.key === S.key ? "" : `<button class="race" data-race="${e.key}" aria-pressed="${RIVAL && RIVAL.key === e.key}">${RIVAL && RIVAL.key === e.key ? "Racing · stop" : "Race against this"}</button>`}
+    </div>`).join("") : `<div class="empty">No rocket matches “${esc(S.query)}”. The library holds the ${LIB.length} rockets whose inputs and flight data are published.</div>`;
+}
+function setRival(key) {
+  if (!key || (RIVAL && RIVAL.key === key) || key === S.key) RIVAL = null;
+  else { const e = BY[key], r = ArkSim.simulate(e.model, {}); RIVAL = r.failed ? null : { key, name: e.name, f: mkFlight(r), G: buildGeometry(e.rocket) }; }
+  $("lg-rival").hidden = !RIVAL; if (RIVAL) $("lg-rival-name").textContent = RIVAL.name;
+  renderList(); bars(); drawParity(); retarget();
+}
+function select(key, keep) {
+  const e = BY[key]; S.key = key; MODEL = e.model; G = buildGeometry(e.rocket);
+  S.opts = (keep && keep.opts) || defaults(); ENV = ArkSim.env(MODEL, S.opts);
+  BASE = mkFlight(ArkSim.simulate(MODEL, defaults())); F = BASE; GHOST = null; S.whatif = false; S.zoom = 1; particles = []; pulses = []; streaks = []; S.count = null; S.playing = false;
+  if (RIVAL && RIVAL.key === key) RIVAL = null; $("lg-rival").hidden = !RIVAL;
+  mcClear();
+  $("foot").innerHTML = `<b>${esc(e.name)}</b>, ${esc(e.team)}. ${e.notes.map(esc).join(" ")} Inputs: <a href="${esc(e.source)}">${esc(e.source.replace("https://", ""))}</a>. &nbsp; <kbd>space</kbd> play · <kbd>←</kbd> <kbd>→</kbd> step · <kbd>1</kbd>–<kbd>4</kbd> camera · <kbd>H</kbd> readouts · <kbd>L</kbd> library`;
+  $("badge").hidden = true; $("reset").hidden = true; $("labnote").textContent = "Every change re-flies the rocket in your browser.";
+  if (keep && keep.opts && !isDefault(S.opts)) applyLab(); else { syncLab(); buildTimeline(); tiles(); }
+  renderList(); bars();
+  const B = bounds(), g0 = shotFor(sample(F, 0), B); camS.t = g0.t.slice(); camS.d = g0.d; camS.blend = 1; S.shot = g0.name;
+  if (keep && keep.t != null) S.t = Math.min(keep.t, F.tmax);
+  else if (REDUCED) S.t = F.summary.apogee_time;
+  else { S.t = 0; S.intro = { t0: performance.now(), az: S.az, dur: 2200 }; }
+  S.directed = false; S.dirty = true; drawParity();
+}
+function toast(html, cls, ms) { const t = $("toast"); t.className = "toast on" + (cls ? " " + cls : ""); t.innerHTML = html; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), ms || 1500); }
+function eventToast(e) {
+  if (e.name === "liftoff") return;
+  const u = F.summary, extra = e.name === "apogee" ? `${fmt(u.apogee)} m above the pad` : e.name === "burnout" ? `${fmt(sample(F, e.t).speed)} m/s` : e.name === "rail_exit" ? `${fmt(u.rail_exit_speed, 1)} m/s` : e.name === "landing" ? `${fmt(u.landing_distance)} m from the pad`
+    : e.name === "max_q" ? `${(u.max_q / 1000).toFixed(1)} kPa of dynamic pressure` : e.name === "mach1" ? "faster than sound" : "";
+  toast(`${e.label}<small>${extra}</small>`);
+  pulses.push({ p: e.p, age: 0, big: e.name === "mach1", c: e.name === "mach1" ? COL.ice : null });
+}
+function launch() { S.intro = null; S.t = 0; S.playing = false; S.directed = true; particles = []; if (REDUCED) { S.playing = true; } else S.count = { t0: performance.now(), last: 0 }; S.dirty = true; }
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastNow) / 1000 || 0.016); lastNow = now;
+  let active = S.dirty; S.dirty = false;
+  if (S.count) {
+    const n = 3 - Math.floor((now - S.count.t0) / 600); active = true;
+    if (n > 0) { if (n !== S.count.last) { S.count.last = n; toast(String(n), "count", 520); } }
+    else { S.count = null; S.playing = true; toast("Liftoff<small>" + esc(BY[S.key].name) + "</small>", "", 1100); }
+  } else if (S.intro) {
+    const u = Math.min(1, (now - S.intro.t0) / S.intro.dur), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    S.t = F.summary.apogee_time * e; S.az = S.intro.az - 0.9 * (1 - e); active = true;
+    if (u >= 1) { S.az = S.intro.az; S.intro = null; }
+  } else if (S.playing) {
+    const prev = S.t; S.t = Math.min(F.tmax, S.t + S.speed * dt);
+    for (const e of F.ev) if (e.t > prev && e.t <= S.t) eventToast(e);
+    if (S.t >= F.tmax) S.playing = false; active = true;
+  }
+  if (!REDUCED && !dragging && (S.cam === "orbit" || (S.cam === "director" && S.directed && (S.playing || S.count)))) { S.az += dt * 0.12; active = true; }
+  if (mcStep(now)) active = true;
+  if (MC && MC.born.length && now - MC.born[MC.born.length - 1] < 600) active = true;
+  if (MC && MC.e95 && now - MC.doneAt < 1000) active = true;
+  if (camS.blend < 1 || particles.length || pulses.length || (S.wind && !REDUCED)) active = true;
+  if (active) { const cur = drawScene(now, dt); drawTelemetry(cur); drawPlots(); }
+  requestAnimationFrame(frame);
+}
+function seek(t) { S.intro = null; S.count = null; S.t = Math.max(0, Math.min(F.tmax, t)); particles = []; S.dirty = true; }
+function start(saved) {
+  const st = DATA.stats;
+  $("tagline").textContent = `six-degree-of-freedom simulation · ${st.n} rockets · ${st.flown} with real flight data`;
+  $("paritynote").innerHTML = `Each dot is a rocket that really flew; on the dashed line the model is exact, and the band is ±10%. Across all ${st.flown}, this model's apogee is off by ${st.ours_vs_measured.toFixed(1)}% on average (RocketPy, from the same inputs: ${st.rocketpy_vs_measured.toFixed(1)}%). The two simulators agree with each other to ${st.ours_vs_rocketpy.toFixed(1)}%. Click a dot to load that rocket.`;
+  $("speeds").innerHTML = [0.25, 1, 4, 10].map(v => `<button data-v="${v}" aria-pressed="${v === 1}">${v}×</button>`).join("");
+  $("speeds").addEventListener("click", e => { if (!e.target.dataset.v) return; S.speed = +e.target.dataset.v; for (const b of $("speeds").children) b.setAttribute("aria-pressed", b === e.target); });
+  const toggle = () => { S.intro = null; S.count = null; if (!S.playing && S.t >= F.tmax - 1e-6) S.t = 0; S.playing = !S.playing; if (S.playing) S.directed = true; S.dirty = true; };
+  $("play").addEventListener("click", toggle);
+  $("restart").addEventListener("click", launch);
+  $("scrub").addEventListener("input", e => { S.playing = false; seek(+e.target.value); });
+  $("track").addEventListener("click", e => { const b = e.target.closest(".tick"); if (b) { S.playing = false; const ev = F.ev[+b.dataset.i]; seek(ev.t); pulses.push({ p: ev.p, age: 0 }); } });
+  $("cams").addEventListener("click", e => { const c = e.target.dataset.cam; if (!c) return; S.cam = c; S.zoom = 1; for (const b of $("cams").children) b.setAttribute("aria-pressed", b === e.target); S.dirty = true; });
+  $("tg-hud").addEventListener("click", () => { const off = $("tele").classList.toggle("off"); $("tg-hud").setAttribute("aria-pressed", !off); });
+  $("tg-lib").addEventListener("click", () => { const wide = document.querySelector(".shell").classList.toggle("wide"); $("tg-lib").textContent = wide ? "Show library" : "Hide library"; $("tg-lib").setAttribute("aria-pressed", !wide); S.dirty = true; });
+  $("tg-wind").addEventListener("click", () => { S.wind = !S.wind; $("tg-wind").setAttribute("aria-pressed", S.wind); S.dirty = true; });
+  $("search").addEventListener("input", e => { S.query = e.target.value; renderList(); });
+  const pick = t => { const r = t.closest("[data-race]"); if (r) { setRival(r.dataset.race); return; } const it = t.closest("[data-key]"); if (it && it.dataset.key !== S.key) select(it.dataset.key); };
+  $("list").addEventListener("click", e => pick(e.target));
+  $("list").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("item")) { e.preventDefault(); pick(e.target); } });
+  $("windmode").addEventListener("click", e => { const w = e.target.dataset.w; if (!w) return; S.opts.windMode = w; applyLab(); });
+  let pend = false; const lab = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; applyLab(); }); };
+  $("s-tilt").addEventListener("input", e => { S.opts.railElevation = 90 - +e.target.value; lab(); });
+  $("s-cd").addEventListener("input", e => { S.opts.dragScale = +e.target.value / 100; lab(); });
+  $("s-imp").addEventListener("input", e => { S.opts.impulseScale = +e.target.value / 100; lab(); });
+  $("s-mass").addEventListener("input", e => { S.opts.massScale = +e.target.value / 100; lab(); });
+  $("reset").addEventListener("click", () => { S.opts = defaults(); applyLab(); });
+  $("mc-run").addEventListener("click", mcStart);
+  const dial = $("dial"); let dd = false;
+  const dialSet = e => { const r = dial.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, R = r.width / 2 - 12;
+    S.opts.windMode = "custom"; S.opts.windFrom = (Math.round((Math.atan2(x, -y) * 180 / Math.PI + 360) / 5) * 5) % 360; S.opts.windSpeed = Math.round(Math.min(15, Math.hypot(x, y) / R * 15) * 2) / 2; lab(); };
+  dial.addEventListener("pointerdown", e => { dd = true; dial.setPointerCapture(e.pointerId); dialSet(e); });
+  dial.addEventListener("pointermove", e => { if (dd) dialSet(e); }); dial.addEventListener("pointerup", () => { dd = false; }); dial.addEventListener("pointercancel", () => { dd = false; });
+  const par = $("parity"), near = e => { const r = par.getBoundingClientRect(), [X, Y] = parityXY(r.width, r.height); let best = null, bd = 16; for (const it of LIB) { if (!it.measured) continue; const d = Math.hypot(X(it.measured) - (e.clientX - r.left), Y(it.model_apogee) - (e.clientY - r.top)); if (d < bd) { bd = d; best = it.key; } } return best; };
+  par.addEventListener("pointermove", e => { const k = near(e); if (k !== S.parityHover) { S.parityHover = k; drawParity(); } });
+  par.addEventListener("pointerleave", () => { S.parityHover = null; drawParity(); });
+  par.addEventListener("click", e => { const k = near(e); if (k && k !== S.key) { select(k); drawParity(); } });
+  const cv = $("scene"); let last = null;
+  cv.addEventListener("pointerdown", e => { last = [e.clientX, e.clientY]; dragging = true; S.intro = null; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e => { if (!last) return; S.az -= (e.clientX - last[0]) * 0.007; S.el = Math.max(0.02, Math.min(1.45, S.el + (e.clientY - last[1]) * 0.005)); last = [e.clientX, e.clientY]; S.dirty = true; });
+  const up = () => { last = null; dragging = false; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", e => { e.preventDefault(); S.zoom = Math.max(0.35, Math.min(14, S.zoom * Math.exp(-e.deltaY * 0.0015))); S.dirty = true; }, { passive: false });
+  for (const [id] of PLOTS) {
+    const c = $(id), tAt = e => { const r = c.getBoundingClientRect(), tm = Math.max(F.tmax, GHOST ? GHOST.tmax : 0, RIVAL ? RIVAL.f.tmax : 0); return Math.max(0, Math.min(F.tmax, (e.clientX - r.left - 40) / (r.width - 48) * tm)); };
+    let down = false;
+    c.addEventListener("pointerdown", e => { down = true; c.setPointerCapture(e.pointerId); S.playing = false; seek(tAt(e)); });
+    c.addEventListener("pointermove", e => { S.hoverT = tAt(e); if (down) seek(S.hoverT); S.dirty = true; });
+    c.addEventListener("pointerup", () => { down = false; }); c.addEventListener("pointerleave", () => { S.hoverT = null; S.dirty = true; });
+  }
+  addEventListener("keydown", e => {
+    const tag = (e.target.tagName || "").toLowerCase(); if (e.metaKey || e.ctrlKey || e.altKey || tag === "input") return;
+    if (e.key === " " && tag !== "button" && !e.target.classList.contains("item")) { e.preventDefault(); toggle(); }
+    else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { S.playing = false; seek(S.t + (e.key === "ArrowRight" ? 0.25 : -0.25)); }
+    else if (e.key === "h" || e.key === "H") $("tg-hud").click();
+    else if (e.key === "l" || e.key === "L") $("tg-lib").click();
+    else if ("1234".includes(e.key)) { const b = $("cams").children[+e.key - 1]; if (b) b.click(); }
+  });
+  const redrawStatic = () => { S.dirty = true; drawParity(); drawDial(); drawMcMap(); };
+  new ResizeObserver(redrawStatic).observe($("stage")); new ResizeObserver(redrawStatic).observe($("parity"));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(redrawStatic);
+  const ok = saved && BY[saved.key];
+  select(ok ? saved.key : S.key, ok ? saved : null);
+  requestAnimationFrame(frame);
+}
+try { window.claude?.hot?.snapshot(() => ({ key: S.key, t: S.t, opts: S.opts })); } catch (e) { /* outside the viewer */ }
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
